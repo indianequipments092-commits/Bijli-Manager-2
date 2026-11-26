@@ -2639,7 +2639,7 @@ function view(){
  return`<div class="bar"><button class="g" onclick="SOL.back()">‹ Back</button><h2>☀️ Solar Units</h2><span></span></div>
 <div class="sl-sub">${SUB.map(t=>`<button class="${t[0]==V?'':'g'}" onclick="SOL.open('${t[0]}')"><i>${t[1]}</i>${t[2]}</button>`).join('')}</div>`+body}
 function hub(){return`<div class="bar"><h2>More</h2></div>
-<section class="card"><h3>Extra tools</h3><div class="grid"><button class="g" style="padding:14px 8px;text-align:center" onclick="SOL.open('entry')"><span style="font-size:22px;display:block">☀️</span>Solar Units</button>${window.PVT?`<button class="g" style="padding:14px 8px;text-align:center" onclick="PVT.open()"><svg class="pqi" style="width:26px;height:26px;display:block;margin:0 auto 4px;color:var(--am)" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.2c0 4.4-2.9 8-7 9.3-4.1-1.3-7-4.9-7-9.3V6z"/><rect x="9.3" y="10.8" width="5.4" height="4.2" rx="1.1"/><path d="M10.4 10.8V9.9a1.6 1.6 0 0 1 3.2 0v.9"/></svg>Pvt Documents</button>`:''}<button class="g" style="padding:14px 8px;text-align:center" onclick="PDFV.pick()"><span style="font-size:22px;display:block">📄</span>PDF Viewer</button><button class="g" style="padding:14px 8px;text-align:center" onclick="SOSV.open()"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" style="display:block;margin:0 auto 4px" fill="none" stroke="url(#sosg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="sosg" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8875FF"/><stop offset="1" stop-color="#53D6FF"/></linearGradient></defs><path d="M3.5 8.4c2.9-1.4 5.6-1.2 8.5.9 2.9-2.1 5.6-2.3 8.5-.9v10.4c-2.9-1.4-5.6-1.2-8.5.9-2.9-2.1-5.6-2.3-8.5-.9z"/><path d="M12 9.3v10.4"/><path d="M12 2l.9 1.9 1.9.9-1.9.9L12 7.6l-.9-1.9-1.9-.9 1.9-.9z"/></svg>Study OS</button></div></section>
+<section class="card"><h3>Extra tools</h3><div class="grid"><button class="g" style="padding:14px 8px;text-align:center" onclick="SOL.open('entry')"><span style="font-size:22px;display:block">☀️</span>Solar Units</button>${window.PVT?`<button class="g" style="padding:14px 8px;text-align:center" onclick="PVT.open()"><svg class="pqi" style="width:26px;height:26px;display:block;margin:0 auto 4px;color:var(--am)" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.2c0 4.4-2.9 8-7 9.3-4.1-1.3-7-4.9-7-9.3V6z"/><rect x="9.3" y="10.8" width="5.4" height="4.2" rx="1.1"/><path d="M10.4 10.8V9.9a1.6 1.6 0 0 1 3.2 0v.9"/></svg>Pvt Documents</button>`:''}<button class="g" style="padding:14px 8px;text-align:center" onclick="PDFV.pick()"><span style="font-size:22px;display:block">📄</span>PDF Viewer</button><button class="g" style="padding:14px 8px;text-align:center" onclick="SOSV.open()"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" style="display:block;margin:0 auto 4px" fill="none" stroke="url(#sosg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="sosg" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8875FF"/><stop offset="1" stop-color="#53D6FF"/></linearGradient></defs><path d="M3.5 8.4c2.9-1.4 5.6-1.2 8.5.9 2.9-2.1 5.6-2.3 8.5-.9v10.4c-2.9-1.4-5.6-1.2-8.5.9-2.9-2.1-5.6-2.3-8.5-.9z"/><path d="M12 9.3v10.4"/><path d="M12 2l.9 1.9 1.9.9-1.9.9L12 7.6l-.9-1.9-1.9-.9 1.9-.9z"/></svg>Study OS</button><button class="g" style="padding:14px 8px;text-align:center" onclick="MCQV.open()"><span style="font-size:22px;display:block">❓</span>MCQs Master</button></div></section>
 <p class="mu" style="text-align:center">Daily solar unit count, customer accounts and bills. This data is also included in the main Bijli Manager Backup. Pvt Documents data stays separately encrypted; only a small index (names and counts) goes into the main Backup.</p>`}
 function open(v){V=v;go();scrollTo(0,0)}
 function back(){V=null;go();scrollTo(0,0)}
@@ -3393,6 +3393,31 @@ function hide(){on=0;pushed=0;if(el)el.classList.remove('on')}
 function close(){if(!on)return;if(pushed){try{history.back()}catch(x){hide()}setTimeout(()=>{if(on)hide()},500)}else hide()}
 window.addEventListener('popstate',()=>{if(!on)return;try{const d=fr&&fr.contentDocument;if(d&&(d.getElementById('ov')||(d.getElementById('df')&&!d.getElementById('df').hidden))){d.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));history.pushState({sosv:1},'');return}}catch(e){}hide()});
 window.addEventListener('sos:synced',()=>{try{if(fr&&fr.contentWindow)fr.contentWindow.location.reload()}catch(x){}});
+return{open,close,isOpen:()=>on}})();
+</script><script>/* ===== More > MCQs Master (PCB MCQ STUDIO app, mcqs-master.html, full screen frame; Android Back closes it) ===== */
+window.MCQV=(()=>{
+const SRC='mcqs-master.html';
+const CSS='#mcqv{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;background:#090B12;color:#F5F6FF}#mcqv.on{display:flex}'
++'#mcqv .sb{flex:none;display:flex;align-items:center;gap:10px;height:calc(46px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 10px 0;background:#0E1120;border-bottom:1px solid rgba(255,255,255,.08)}'
++'#mcqv .sb button{background:rgba(255,255,255,.1);color:#F5F6FF;border:0;border-radius:10px;padding:0 14px;min-height:36px;font:600 14px system-ui,sans-serif}'
++'#mcqv .sb b{font:700 13px system-ui,sans-serif;letter-spacing:.8px;color:#F5F6FF}'
++'#mcqv .sw{flex:1;min-height:0;padding-bottom:env(safe-area-inset-bottom,0px);position:relative}'
++'#mcqv iframe{display:block;width:100%;height:100%;border:0;background:#090B12}'
++'#mcqv .se{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font:15px/1.5 system-ui,sans-serif;color:#969DB2}';
+let el=null,fr=null,on=0,pushed=0;
+function build(){if(el)return;const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
+ el=document.createElement('div');el.id='mcqv';el.setAttribute('role','dialog');el.setAttribute('aria-label','MCQs Master');
+ el.innerHTML='<div class="sb"><button type="button" aria-label="Back to Bijli Manager">\u2039 Back</button><b>MCQs MASTER</b></div><div class="sw"></div>';
+ document.body.appendChild(el);el.querySelector('button').onclick=close}
+function frame(){if(fr)return;fr=document.createElement('iframe');fr.title='MCQs Master';fr.setAttribute('allow','autoplay; clipboard-write');
+ fr.onload=()=>{try{const d=fr.contentDocument;if(!d||!d.querySelector('#content')&&!/PCB MCQ STUDIO/i.test(d.title||'')){miss()}}catch(x){}};
+ fr.src=SRC;el.querySelector('.sw').appendChild(fr)}
+function miss(){const w=el.querySelector('.sw');if(w.querySelector('.se'))return;const m=document.createElement('div');m.className='se';m.textContent='mcqs-master.html app ke www folder me nahi mili. Use index.html ke saath rakho aur app dobara build karo.';w.appendChild(m)}
+function open(){build();frame();if(on)return;on=1;el.classList.add('on');try{history.pushState({mcqv:1},'');pushed=1}catch(x){pushed=0}}
+function hide(){on=0;pushed=0;if(el)el.classList.remove('on')}
+function close(){if(!on)return;if(pushed){try{history.back()}catch(x){hide()}setTimeout(()=>{if(on)hide()},500)}else hide()}
+window.addEventListener('popstate',()=>{if(!on)return;hide()});
+window.addEventListener('mcq:synced',()=>{try{if(fr&&fr.contentWindow)fr.contentWindow.location.reload()}catch(x){}});
 return{open,close,isOpen:()=>on}})();
 </script><script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script><style>.cbw{overflow:hidden;border-radius:10px;background:#8883;padding:18px;touch-action:none;margin-top:8px}
 .cbi{position:relative;width:fit-content;max-width:100%;margin:0 auto;line-height:0}
