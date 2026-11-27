@@ -500,6 +500,52 @@ body.cbt-dark.cbt-exam-mode .btn.outline:disabled{opacity:.45}
 .aichat-chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font-size:12.5px;cursor:pointer}
 .aichat-input{display:flex;gap:8px;padding:12px 14px;background:#fff;border-top:1px solid var(--line)}
 .aichat-input input{flex:1;padding:11px 13px;border:1px solid var(--line);border-radius:12px;font-size:14px}
+.aichat-box{position:relative}
+.aichat-head{position:relative;padding:10px 12px}
+.aichat-head .row{gap:6px}
+.aichat-qbubble{background:#eef2ff;border:1px solid #c7d2fe;font-size:13px;line-height:1.5}
+.aichat-msgs{padding:12px;gap:8px}
+.aichat-chips{flex-wrap:nowrap;overflow-x:auto;padding:8px 12px 0;scrollbar-width:none}
+.aichat-chips::-webkit-scrollbar{display:none}
+.aichat-chip{flex:0 0 auto}
+.aichat-input{padding:8px 12px}
+.aichat-input input{padding:9px 12px}
+.aichat-msg{animation:aichatIn .25s ease}
+@keyframes aichatIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.aichat-meta{font-size:10px;color:#94a3b8;margin-top:3px}
+.aichat-meta.ai{text-align:left}
+.aichat-meta.user{text-align:right}
+.aimd-h{font-weight:700;font-size:15px;margin:8px 0 4px}
+.aimd-hr{border:0;border-top:1px solid var(--line);margin:8px 0}
+.aimd-icode{background:#e2e8f0;border-radius:4px;padding:1px 5px;font-family:monospace;font-size:12px}
+.aimd-code{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:10px;font-family:monospace;font-size:12px;white-space:pre-wrap;word-break:break-word;margin:6px 0}
+.aimd-step{border:1px solid var(--line);border-radius:8px;margin:6px 0;background:#fff}
+.aimd-step summary{cursor:pointer;padding:8px 10px;font-size:13.5px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.aimd-step summary::-webkit-details-marker{display:none}
+.aimd-step-body{padding:8px 10px 10px;border-top:1px dashed var(--line)}
+.aimd-caret{display:inline-block;transition:transform .2s;font-weight:700;flex:0 0 auto}
+.aimd-step[open] .aimd-caret{transform:rotate(180deg)}
+.aichat-menu{position:absolute;top:48px;right:10px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.25);z-index:95;min-width:220px;overflow:hidden;display:none}
+.aichat-menu.open{display:block}
+.aichat-menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:11px 14px;font-size:13.5px;cursor:pointer}
+.aichat-menu button:hover{background:#f1f5f9}
+.aichat-jump{position:absolute;right:14px;bottom:104px;width:38px;height:38px;border-radius:50%;background:#2563eb;color:#fff;border:0;font-size:16px;cursor:pointer;box-shadow:0 4px 12px rgba(37,99,235,.4);display:none;z-index:5}
+.aichat-jump.show{display:block}
+.aichat-box.aichat-fs-s .aichat-bubble{font-size:13px}
+.aichat-box.aichat-fs-l .aichat-bubble{font-size:16px}
+.aichat-box.aichat-dark{background:#0f172a}
+.aichat-box.aichat-dark .aichat-head,.aichat-box.aichat-dark .aichat-input{background:#1e293b;border-color:#334155}
+.aichat-box.aichat-dark .aichat-msgs{background:#0f172a}
+.aichat-box.aichat-dark .aichat-msg.ai .aichat-bubble{background:#1e293b;border-color:#334155;color:#e2e8f0}
+.aichat-box.aichat-dark .aichat-qbubble{background:#1e3a5f;border-color:#3b82f6;color:#e2e8f0}
+.aichat-box.aichat-dark .aichat-chip{background:#1e293b;border-color:#334155;color:#e2e8f0}
+.aichat-box.aichat-dark .aichat-chips{background:#0f172a}
+.aichat-box.aichat-dark .aichat-menu{background:#1e293b;border-color:#334155}
+.aichat-box.aichat-dark .aichat-menu button{color:#e2e8f0}
+.aichat-box.aichat-dark .aichat-menu button:hover{background:#334155}
+.aichat-box.aichat-dark .aimd-step{background:#1e293b;border-color:#334155}
+.aichat-box.aichat-dark .aimd-icode{background:#334155;color:#e2e8f0}
+.aichat-box.aichat-dark .aichat-head b{color:#e2e8f0}
 </style>
 </head>
 <body>
@@ -2916,33 +2962,39 @@ const AI_CHAT_PROVIDERS=[
  {id:'gemini',label:'Gemini',free:true,
   url:k=>'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+encodeURIComponent(k),
   headers:()=>({'Content-Type':'application/json'}),
-  body:(sys,msgs)=>({contents:msgs.map(m=>({role:m.role==='ai'?'model':'user',parts:[{text:m.text}]})),systemInstruction:{parts:[{text:sys}]},generationConfig:{maxOutputTokens:1024}}),
-  parse:j=>{try{return ((j.candidates||[])[0].content.parts||[]).map(p=>p.text||'').join('');}catch(e){return '';}}},
+  body:(sys,msgs)=>({contents:msgs.map(m=>({role:m.role==='ai'?'model':'user',parts:[{text:m.text}]})),systemInstruction:{parts:[{text:sys}]},generationConfig:{maxOutputTokens:2048}}),
+  parse:j=>{try{return ((j.candidates||[])[0].content.parts||[]).map(p=>p.text||'').join('');}catch(e){return '';}},
+  truncated:j=>{try{return ((j.candidates||[])[0]||{}).finishReason==='MAX_TOKENS';}catch(e){return false;}}},
  {id:'groq',label:'Groq',free:true,
   url:()=>'https://api.groq.com/openai/v1/chat/completions',
   headers:k=>({'Content-Type':'application/json','Authorization':'Bearer '+k}),
-  body:(sys,msgs)=>({model:'openai/gpt-oss-120b',messages:[{role:'system',content:sys},...msgs.map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))],max_tokens:1024}),
-  parse:j=>{try{return ((j.choices||[])[0].message||{}).content||'';}catch(e){return '';}}},
+  body:(sys,msgs)=>({model:'openai/gpt-oss-120b',messages:[{role:'system',content:sys},...msgs.map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))],max_tokens:2048}),
+  parse:j=>{try{return ((j.choices||[])[0].message||{}).content||'';}catch(e){return '';}},
+  truncated:j=>{try{return ((j.choices||[])[0]||{}).finish_reason==='length';}catch(e){return false;}}},
  {id:'openrouter',label:'OpenRouter',free:true,
   url:()=>'https://openrouter.ai/api/v1/chat/completions',
   headers:k=>({'Content-Type':'application/json','Authorization':'Bearer '+k}),
-  body:(sys,msgs)=>({model:'openrouter/free',messages:[{role:'system',content:sys},...msgs.map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))],max_tokens:1024}),
-  parse:j=>{try{return ((j.choices||[])[0].message||{}).content||'';}catch(e){return '';}}},
+  body:(sys,msgs)=>({model:'openrouter/free',messages:[{role:'system',content:sys},...msgs.map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))],max_tokens:2048}),
+  parse:j=>{try{return ((j.choices||[])[0].message||{}).content||'';}catch(e){return '';}},
+  truncated:j=>{try{return ((j.choices||[])[0]||{}).finish_reason==='length';}catch(e){return false;}}},
  {id:'mistral',label:'Mistral',free:true,
   url:()=>'https://api.mistral.ai/v1/chat/completions',
   headers:k=>({'Content-Type':'application/json','Authorization':'Bearer '+k}),
-  body:(sys,msgs)=>({model:'mistral-small-latest',messages:[{role:'system',content:sys},...msgs.map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))],max_tokens:1024}),
-  parse:j=>{try{return ((j.choices||[])[0].message||{}).content||'';}catch(e){return '';}}},
+  body:(sys,msgs)=>({model:'mistral-small-latest',messages:[{role:'system',content:sys},...msgs.map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))],max_tokens:2048}),
+  parse:j=>{try{return ((j.choices||[])[0].message||{}).content||'';}catch(e){return '';}},
+  truncated:j=>{try{return ((j.choices||[])[0]||{}).finish_reason==='length';}catch(e){return false;}}},
  {id:'openai',label:'OpenAI',free:false,
   url:()=>'https://api.openai.com/v1/chat/completions',
   headers:k=>({'Content-Type':'application/json','Authorization':'Bearer '+k}),
-  body:(sys,msgs)=>({model:'gpt-4o-mini',messages:[{role:'system',content:sys},...msgs.map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))],max_tokens:1024}),
-  parse:j=>{try{return ((j.choices||[])[0].message||{}).content||'';}catch(e){return '';}}},
+  body:(sys,msgs)=>({model:'gpt-4o-mini',messages:[{role:'system',content:sys},...msgs.map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))],max_tokens:2048}),
+  parse:j=>{try{return ((j.choices||[])[0].message||{}).content||'';}catch(e){return '';}},
+  truncated:j=>{try{return ((j.choices||[])[0]||{}).finish_reason==='length';}catch(e){return false;}}},
  {id:'claude',label:'Claude',free:false,
   url:()=>'https://api.anthropic.com/v1/messages',
   headers:k=>({'Content-Type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}),
-  body:(sys,msgs)=>({model:'claude-haiku-4-5',max_tokens:1024,system:sys,messages:msgs.map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))}),
-  parse:j=>{try{return (j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');}catch(e){return '';}}}
+  body:(sys,msgs)=>({model:'claude-haiku-4-5',max_tokens:2048,system:sys,messages:msgs.map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))}),
+  parse:j=>{try{return (j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');}catch(e){return '';}},
+  truncated:j=>{try{return j.stop_reason==='max_tokens';}catch(e){return false;}}}
 ];
 function aiKeys(){try{return JSON.parse(localStorage.getItem(AI_KEYS_LS)||'{}')||{};}catch(e){return {};}}
 function aiSaveKeys(o){try{localStorage.setItem(AI_KEYS_LS,JSON.stringify(o));}catch(e){}}
@@ -2963,7 +3015,7 @@ function aiSanitizeHist(hist){
 function aiSystemPrompt(){
  const lang=state.settings.language||'Gujarati';
  const langLine=lang==='English'?'Reply in simple, clear English.':lang==='Mixed'?'Reply in Hinglish (Roman Hindi mixed with simple English).':'Reply in simple Gujarati (easy words, student-friendly, Gujarati script).';
- return 'You are a friendly NEET / Board exam teacher for Std 11-12 Physics, Chemistry and Biology (Gujarati medium). Explain the given MCQ step-by-step, simply, like a good teacher. Use short steps. For formulas use $...$ LaTeX (e.g. $K_H$, $p = p^\\circ x$). Never invent facts — if unsure, say so. '+langLine+' Keep answers focused and not too long.';
+ return 'You are a friendly NEET / Board exam teacher for Std 11-12 Physics, Chemistry and Biology (Gujarati medium). Explain the given MCQ step-by-step, simply, like a good teacher. Use short steps — start each step as "Step 1:", "Step 2:" and so on. For formulas use $...$ LaTeX (e.g. $K_H$, $p = p^\\circ x$). NEVER use markdown code blocks (```) or ## headings — write plain simple text only, bold with **word** at most. Give the COMPLETE answer in one go — never stop halfway, even if it is long. Never invent facts — if unsure, say so. '+langLine+' Keep answers focused and not too long.';
 }
 function aiContextText(m){
  const q=stripHtml(m.questionHtml||'').replace(/\s+/g,' ').trim();
@@ -2979,7 +3031,8 @@ async function aiCallProvider(p,key,sys,msgs){
   if(!res.ok)return {ok:false,status:res.status};
   const j=await res.json();
   const text=(p.parse(j)||'').trim();
-  return text?{ok:true,text}:{ok:false,status:'empty'};
+  const trunc=!!(p.truncated&&p.truncated(j));
+  return text?{ok:true,text:text,truncated:trunc}:{ok:false,status:'empty'};
  }
  return {ok:false,status:503};
 }
@@ -2995,7 +3048,15 @@ async function aiChatAsk(mcqId,userText,histMsgs){
   for(const k of ks){
    try{
     const r=await aiCallProvider(p,String(k).trim(),sys,msgs);
-    if(r.ok)return {ok:true,text:r.text,via:p.label};
+    if(r.ok){
+     let text=r.text,stillTrunc=!!r.truncated;
+     if(r.truncated){
+      const contMsgs=[...msgs,{role:'ai',text:r.text},{role:'user',text:'Aage continue karo — wahin se jahan ruk gaye the, poora samjhao. Beech me kuch repeat mat karo.'}];
+      const r2=await aiCallProvider(p,String(k).trim(),sys,contMsgs);
+      if(r2.ok){text=r.text+'\n'+r2.text;stillTrunc=!!r2.truncated;}
+     }
+     return {ok:true,text:text,via:p.label,truncated:stillTrunc};
+    }
     tried.push(p.label+' ('+(r.status||'?')+')');
    }catch(e){tried.push(p.label+' (network)');}
   }
@@ -3016,36 +3077,152 @@ function aiChatOverlay(){
  o=document.createElement('div');o.id='aiChatOverlay';o.className='aichat';
  o.innerHTML='<div class="aichat-box">'
   +'<div class="aichat-head"><div class="aichat-title"><b>🤖 AI Chat</b><span id="aiChatSub" class="small muted"></span></div>'
-  +'<div class="row"><button class="btn outline small" onclick="aiClearChat()">🗑️ Clear</button><button class="btn outline small" onclick="closeAiChat()">✕ Close</button></div></div>'
-  +'<div id="aiChatQ" class="aichat-q"></div>'
+  +'<div class="row"><button class="btn outline small" onclick="aiToggleMenu(event)" title="Menu">⋮</button><button class="btn outline small" onclick="closeAiChat()">✕ Close</button></div>'
+  +'<div id="aiChatMenu" class="aichat-menu">'
+  +'<button onclick="aiMenuClear()">🗑️ Chat Clear karo</button>'
+  +'<button onclick="aiMenuCopyLast()">📋 Jawab copy karo</button>'
+  +'<button onclick="aiMenuRegen()">🔄 Dobara jawab do</button>'
+  +'<button onclick="aiMenuVoice()">🔊 Awaaz on/off</button>'
+  +'<button onclick="aiMenuKeys()">🔑 API Keys</button>'
+  +'<button onclick="aiMenuShare()">📤 Chat share karo</button>'
+  +'<button onclick="aiMenuFont()">🔍 Font bada/chhota</button>'
+  +'<button onclick="aiMenuTheme()">🌙 Dark theme</button>'
+  +'<button onclick="aiMenuSteps()">↕️ Sab kholo / band karo</button>'
+  +'</div></div>'
   +'<div id="aiChatMsgs" class="aichat-msgs"></div>'
+  +'<button id="aiChatJump" class="aichat-jump" onclick="aiJumpBottom()" title="Neeche jao">↓</button>'
   +'<div id="aiChatChips" class="aichat-chips"></div>'
   +'<div class="aichat-input"><input id="aiChatText" type="text" placeholder="Sawal poochho… (Enter dabao)" autocomplete="off"><button class="btn" onclick="aiSendFromInput()">➤ Send</button></div>'
-  +'<div id="aiChatStatus" class="small muted" style="padding:6px 14px 10px"></div>'
   +'</div>';
  document.body.appendChild(o);
  o.querySelector('#aiChatText').addEventListener('keydown',e=>{if(e.key==='Enter')aiSendFromInput();});
+ const mb=o.querySelector('#aiChatMsgs');
+ mb.addEventListener('scroll',function(){const jb=o.querySelector('#aiChatJump');if(!jb)return;const nearBottom=mb.scrollHeight-mb.scrollTop-mb.clientHeight<80;jb.classList.toggle('show',!nearBottom);});
+ document.addEventListener('click',function aiMenuOutside(e){const m=document.getElementById('aiChatMenu');if(m&&!e.target.closest('#aiChatMenu')&&!e.target.closest('[onclick*="aiToggleMenu"]'))m.classList.remove('open');});
  return o;
 }
+/* ---------- Premium AI Chat: Markdown renderer (Harry 27 Nov 2026) ----------
+   AI Markdown me likhta hai (**bold**, ## heading, ---, - list, ```code```) lekin
+   chat plain text dikhata tha, isliye wo nishan aise hi dikhte the. aiMd use saaf
+   HTML me badalta hai. Step 1:/Step 2: wale hisse <details> bante hain (^ se kholo/band karo). */
+function aiMdInline(s){
+ return s.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>');
+}
+function aiMd(t){
+ let s=esc(String(t||''));
+ const codes=[];
+ s=s.replace(/```([\s\S]*?)```/g,function(m,c){codes.push(c);return '@@AIMDCODE'+(codes.length-1)+'@@';});
+ s=s.replace(/`([^`\n]+)`/g,'<code class="aimd-icode">$1</code>');
+ const lines=s.split('\n');
+ let html='',inList=null,stepOpen=false;
+ const closeList=function(){if(inList){html+='</'+inList+'>';inList=null;}};
+ const closeStep=function(){if(stepOpen){html+='</div></details>';stepOpen=false;}};
+ for(let ln of lines){
+  const line=ln.trim();
+  if(!line){closeList();continue;}
+  if(/^---+$/.test(line)){closeList();closeStep();html+='<hr class="aimd-hr">';continue;}
+  const hm=line.match(/^(#{1,3})\s+(.*)$/);
+  if(hm){closeList();closeStep();html+='<div class="aimd-h">'+aiMdInline(hm[2])+'</div>';continue;}
+  const sm=line.match(/^(Step\s*\d+|પગલું\s*\d+)\s*[:.\-–]\s*(.*)$/i);
+  if(sm){closeList();closeStep();html+='<details class="aimd-step" open><summary><span><b>'+esc(sm[1])+'</b>'+(sm[2]?' — '+aiMdInline(sm[2]):'')+'</span><span class="aimd-caret">^</span></summary><div class="aimd-step-body">';stepOpen=true;continue;}
+  const lm=line.match(/^[-*•]\s+(.*)$/);
+  const nm=line.match(/^(\d+)[.)]\s+(.*)$/);
+  if(lm||nm){
+   const tag=lm?'ul':'ol';
+   if(inList!==tag){closeList();html+='<'+tag+'>';inList=tag;}
+   html+='<li>'+aiMdInline(lm?lm[1]:nm[2])+'</li>';continue;
+  }
+  closeList();
+  html+=aiMdInline(line)+'<br>';
+ }
+ closeList();closeStep();
+ html=html.replace(/@@AIMDCODE(\d+)@@/g,function(m,i){return '<pre class="aimd-code">'+codes[+i]+'</pre>';});
+ return html;
+}
+function aiCopyFallback(t){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(e){}ta.remove();}
+function aiCopyText(t){const done=function(){toast('Copy ho gaya ✓');};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,function(){aiCopyFallback(t);done();});}else{aiCopyFallback(t);done();}}
+function aiCopyMsg(i){const m=(aiChatCurrent&&aiChatCurrent.rec.messages||[])[i];if(!m)return;aiCopyText(stripHtml(m.text));}
+async function aiContinue(i){
+ if(!aiChatCurrent)return;
+ const rec=aiChatCurrent.rec;const msgs=(rec.messages||[]);
+ const mm=msgs[i];if(!mm||mm.role!=='ai')return;
+ const hist=msgs.slice(0,i+1);
+ const r=await aiChatAsk(aiChatCurrent.mcqId,'Aage continue karo — wahin se jahan ruk gaye the, poora samjhao. Beech me kuch repeat mat karo.',hist);
+ if(r.ok){mm.text=(mm.text||'')+'\n'+r.text;mm.truncated=!!r.truncated;if(r.via)mm.via=r.via;mm.ts=Date.now();await aiSaveChat(rec);aiRenderMsgs();}
+ else toast('Continue nahi ho paya — dobara try karo');
+}
+function aiToggleMenu(e){if(e)e.stopPropagation();const m=document.getElementById('aiChatMenu');if(m)m.classList.toggle('open');}
+function aiCloseMenu(){const m=document.getElementById('aiChatMenu');if(m)m.classList.remove('open');}
+function aiMenuClear(){aiCloseMenu();aiClearChat();}
+function aiMenuCopyLast(){aiCloseMenu();const msgs=(aiChatCurrent&&aiChatCurrent.rec.messages||[]);for(let i=msgs.length-1;i>=0;i--){if(msgs[i].role==='ai'){aiCopyMsg(i);return;}}toast('Abhi koi jawab nahi hai');}
+async function aiMenuRegen(){
+ aiCloseMenu();if(!aiChatCurrent)return;
+ const rec=aiChatCurrent.rec;const msgs=(rec.messages||[]);
+ let lu=-1;for(let i=msgs.length-1;i>=0;i--){if(msgs[i].role==='user'){lu=i;break;}}
+ if(lu<0){toast('Pehle kuch poochho');return;}
+ const lastText=msgs[lu].text;
+ rec.messages=msgs.slice(0,lu+1);await aiSaveChat(rec);aiRenderMsgs();
+ aiSend(lastText,false,true);
+}
+function aiVoiceOn(){try{return localStorage.getItem('pcb_ai_voice')!=='0';}catch(e){return true;}}
+function aiMenuVoice(){aiCloseMenu();try{localStorage.setItem('pcb_ai_voice',aiVoiceOn()?'0':'1');}catch(e){}aiRenderMsgs();toast(aiVoiceOn()?'🔊 Awaaz on':'🔇 Awaaz off');}
+function aiMenuKeys(){aiCloseMenu();closeAiChat();go('settings');toast('Neeche 🤖 AI Chat — API Keys card me key dalo');}
+function aiMenuShare(){
+ aiCloseMenu();if(!aiChatCurrent)return;
+ const m=aiChatCurrent.mcq;let t='';
+ if(m)t='Q'+m.questionNumber+': '+stripHtml(m.questionHtml||'')+'\n\n';
+ (aiChatCurrent.rec.messages||[]).forEach(function(mm){t+=(mm.role==='ai'?'AI: ':'Tum: ')+stripHtml(mm.text)+'\n\n';});
+ if(navigator.share){navigator.share({text:t}).catch(function(){});}else aiCopyText(t);
+}
+function aiChatFontSize(){try{return +(localStorage.getItem('pcb_ai_font')||'14')||14;}catch(e){return 14;}}
+function aiApplyChatPrefs(){
+ const box=document.querySelector('.aichat-box');if(!box)return;
+ const fs=aiChatFontSize();box.classList.remove('aichat-fs-s','aichat-fs-l');
+ if(fs<=13)box.classList.add('aichat-fs-s');if(fs>=16)box.classList.add('aichat-fs-l');
+ let dark=false;
+ try{const saved=localStorage.getItem('pcb_ai_theme');dark=saved?saved==='dark':document.body.classList.contains('cbt-dark');}catch(e){dark=document.body.classList.contains('cbt-dark');}
+ box.classList.toggle('aichat-dark',dark);
+}
+function aiMenuFont(){aiCloseMenu();const cur=aiChatFontSize();const next=cur<=13?16:(cur>=16?14:13);try{localStorage.setItem('pcb_ai_font',String(next));}catch(e){}aiApplyChatPrefs();toast('Chat font: '+next+'px');}
+function aiMenuTheme(){aiCloseMenu();const box=document.querySelector('.aichat-box');const now=box?box.classList.contains('aichat-dark'):false;try{localStorage.setItem('pcb_ai_theme',now?'light':'dark');}catch(e){}aiApplyChatPrefs();toast(now?'☀️ Light theme':'🌙 Dark theme');}
+function aiMenuSteps(){aiCloseMenu();const box=document.getElementById('aiChatMsgs');if(!box)return;const ds=Array.prototype.slice.call(box.querySelectorAll('details.aimd-step'));if(!ds.length){toast('Is jawab me koi step nahi hai');return;}const anyClosed=ds.some(function(d){return !d.open;});ds.forEach(function(d){d.open=anyClosed;});toast(anyClosed?'Sab steps khol diye':'Sab steps band kar diye');}
+function aiJumpBottom(){const box=document.getElementById('aiChatMsgs');if(box)box.scrollTop=box.scrollHeight;}
 function aiRenderMsgs(){
  const box=document.getElementById('aiChatMsgs');if(!box||!aiChatCurrent)return;
+ const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<80;
  const rec=aiChatCurrent.rec;
- box.innerHTML=(rec.messages||[]).map((m,i)=>{
-  const html=fmtAllMath(esc(m.text).replace(/\n/g,'<br>'));
-  return '<div class="aichat-msg '+m.role+'"><div class="aichat-bubble">'+html+'</div>'+(m.role==='ai'?'<button class="aichat-speak" onclick="aiSpeak('+i+')" title="Suno">🔊</button>':'')+'</div>';
+ const m=aiChatCurrent.mcq;
+ let html='';
+ if(m){
+  html+='<div class="aichat-msg ai"><div class="aichat-bubble aichat-qbubble"><b>Q'+m.questionNumber+'.</b> '+fmtAllMath(inlineHtml(m.questionHtml))+'<div class="small" style="margin-top:6px">'+(m.options||[]).map(x=>'<span style="display:inline-block;margin:2px 10px 2px 0"><b>('+x.id+')</b> '+fmtAllMath(inlineHtml(x.html||''))+'</span>').join('')+'</div></div></div>';
+ }
+ html+=(rec.messages||[]).map((mm,i)=>{
+  const body=mm.role==='ai'?fmtAllMath(aiMd(mm.text)):fmtAllMath(esc(mm.text).replace(/\n/g,'<br>'));
+  const time=mm.ts?new Date(mm.ts).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}):'';
+  const meta=mm.role==='ai'?((mm.via?'via '+mm.via:'')+(mm.via&&time?' • ':'')+time):time;
+  let h='<div class="aichat-msg '+mm.role+'"><div class="aichat-bubble">'+body+'</div>';
+  if(mm.role==='ai'){
+   if(aiVoiceOn())h+='<button class="aichat-speak" onclick="aiSpeak('+i+')" title="Suno">🔊</button>';
+   h+='<button class="aichat-speak" onclick="aiCopyMsg('+i+')" title="Copy">📋</button>';
+  }
+  h+='</div>';
+  if(meta)h+='<div class="aichat-meta '+mm.role+'">'+esc(meta)+'</div>';
+  if(mm.role==='ai'&&mm.truncated)h+='<div><button class="btn outline small" style="margin:2px 0 6px" onclick="aiContinue('+i+')">➕ Aage bolo — jawab aadha reh gaya</button></div>';
+  return h;
  }).join('');
+ box.innerHTML=html;
  pdfRenderKatex(box);
- box.scrollTop=box.scrollHeight;
+ if(nearBottom)box.scrollTop=box.scrollHeight;
+ const jb=document.getElementById('aiChatJump');if(jb)jb.classList.toggle('show',!(box.scrollHeight-box.scrollTop-box.clientHeight<80));
 }
 async function openAiChat(mcqId){
  const m=state.mcqs.find(x=>x.id===mcqId);if(!m){toast('Question nahi mila');return;}
  const o=aiChatOverlay();
  document.getElementById('aiChatSub').textContent='Q'+m.questionNumber+' • '+subjName(m.subjectId)+' • '+chapName(m.chapterId);
- document.getElementById('aiChatQ').innerHTML='<b>Q'+m.questionNumber+'.</b> '+fmtAllMath(inlineHtml(m.questionHtml))+'<div class="small" style="margin-top:6px">'+(m.options||[]).map(x=>'<span style="display:inline-block;margin:2px 10px 2px 0"><b>('+x.id+')</b> '+fmtAllMath(inlineHtml(x.html||''))+'</span>').join('')+'</div>';
- pdfRenderKatex(document.getElementById('aiChatQ'));
- aiChatCurrent={mcqId:mcqId,rec:await aiLoadChat(mcqId)};
+ aiChatCurrent={mcqId:mcqId,mcq:m,rec:await aiLoadChat(mcqId)};
  const chips=document.getElementById('aiChatChips');chips.innerHTML='';
  AI_CHIPS.forEach(ch=>{const b=document.createElement('button');b.className='aichat-chip';b.textContent=ch.t;b.onclick=function(){aiSend(ch.q);};chips.appendChild(b);});
+ aiApplyChatPrefs();
  aiRenderMsgs();
  o.classList.add('open');
  const inp=document.getElementById('aiChatText');if(inp)inp.focus();
@@ -3054,34 +3231,33 @@ async function openAiChat(mcqId){
 function closeAiChat(){const o=document.getElementById('aiChatOverlay');if(o)o.classList.remove('open');if('speechSynthesis' in window){try{speechSynthesis.cancel();}catch(e){}}aiChatCurrent=null;}
 async function aiClearChat(){if(!aiChatCurrent)return;if(!confirm('Is question ki chat history delete karu?'))return;aiChatCurrent.rec={id:aiChatCurrent.mcqId,messages:[],updatedAt:nowISO()};await aiSaveChat(aiChatCurrent.rec);aiRenderMsgs();toast('Chat clear ho gayi ✓');}
 function aiSpeak(i){
+ if(!aiVoiceOn())return;
  const m=(aiChatCurrent&&aiChatCurrent.rec.messages||[])[i];if(!m||!('speechSynthesis' in window))return;
  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(stripHtml(m.text));u.lang=(state.settings.language==='English')?'en-IN':'gu-IN';speechSynthesis.speak(u);}catch(e){}
 }
-async function aiSend(text,auto){
+async function aiSend(text,auto,skipPush){
  if(!aiChatCurrent)return;
  const t=(text||'').trim();if(!t)return;
  const rec=aiChatCurrent.rec;rec.messages=rec.messages||[];
- const histBefore=rec.messages.slice();
- rec.messages.push({role:'user',text:t,ts:Date.now()});
- await aiSaveChat(rec);
+ let histBefore;
+ if(skipPush){histBefore=rec.messages.slice(0,-1);}
+ else{histBefore=rec.messages.slice();rec.messages.push({role:'user',text:t,ts:Date.now()});await aiSaveChat(rec);}
  aiRenderMsgs();
  const input=document.getElementById('aiChatText');if(input)input.value='';
- const status=document.getElementById('aiChatStatus');
  const box=document.getElementById('aiChatMsgs');
- const typing=document.createElement('div');typing.className='aichat-msg a';typing.id='aiTyping';typing.innerHTML='<div class="aichat-bubble"><i>AI likh raha hai…</i></div>';
+ const typing=document.createElement('div');typing.className='aichat-msg ai';typing.id='aiTyping';typing.innerHTML='<div class="aichat-bubble"><i>AI likh raha hai…</i></div>';
  if(box){box.appendChild(typing);box.scrollTop=box.scrollHeight;}
- if(status)status.textContent='';
  const r=await aiChatAsk(aiChatCurrent.mcqId,t,histBefore);
  const tp=document.getElementById('aiTyping');if(tp)tp.remove();
  if(r.ok){
-  rec.messages.push({role:'ai',text:r.text,ts:Date.now()});
+  rec.messages.push({role:'ai',text:r.text,ts:Date.now(),via:r.via,truncated:!!r.truncated});
   await aiSaveChat(rec);
-  if(status)status.textContent='via '+r.via+' • har MCQ ki chat alag save hoti hai';
  }else{
-  rec.messages.push({role:'ai',text:'⚠️ '+r.error,ts:Date.now()});
-  await aiSaveChat(rec);
   const m=state.mcqs.find(x=>x.id===aiChatCurrent.mcqId);
-  if(m&&m.solution&&status)status.textContent='Tip: is sawal ka likha hua AI Solution Preview me dekh sakte ho.';
+  let err='⚠️ '+r.error;
+  if(m&&m.solution)err+='\nTip: is sawal ka likha hua AI Solution Preview me dekh sakte ho.';
+  rec.messages.push({role:'ai',text:err,ts:Date.now()});
+  await aiSaveChat(rec);
  }
  aiRenderMsgs();
 }
