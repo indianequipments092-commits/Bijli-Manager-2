@@ -651,13 +651,14 @@ window.addEventListener('beforeunload',e=>{if(state.dirty){e.preventDefault();e.
 
 /* ---------- Views dispatcher ---------- */
 function renderView(){const v=state.view,c=$('#content');
- if(v==='dashboard')return viewDashboard(c); if(v==='add')return viewAdd(c,null); if(v==='all')return viewAll(c,'all');
- if(v==='drafts')return viewAll(c,'draft'); if(v==='archived')return viewAll(c,'archived');
- if(v==='standards')return viewStandards(c); if(v==='chapters')return viewChapters(c);
- if(v==='export')return viewExport(c); if(v==='pdf')return viewPdf(c); if(v==='history')return viewHistory(c); if(v==='cbt')return viewCbt(c);
- if(v==='collections')return viewCollections(c); if(v==='backup')return viewBackup(c);
- if(v==='pdfsettings')return viewPdfSettings(c); if(v==='settings')return viewSettings(c);
- if(v==='storage')return viewStorage(c); if(v==='help')return viewHelp(c);}
+ if(v==='dashboard')viewDashboard(c); else if(v==='add')viewAdd(c,null); else if(v==='all')viewAll(c,'all');
+ else if(v==='drafts')viewAll(c,'draft'); else if(v==='archived')viewAll(c,'archived');
+ else if(v==='standards')viewStandards(c); else if(v==='chapters')viewChapters(c);
+ else if(v==='export')viewExport(c); else if(v==='pdf')viewPdf(c); else if(v==='history')viewHistory(c); else if(v==='cbt')viewCbt(c);
+ else if(v==='collections')viewCollections(c); else if(v==='backup')viewBackup(c);
+ else if(v==='pdfsettings')viewPdfSettings(c); else if(v==='settings')viewSettings(c);
+ else if(v==='storage')viewStorage(c); else if(v==='help')viewHelp(c);
+ if(c)pdfRenderKatex(c);}
 /* ---------- Dashboard ---------- */
 function counts(){const m=state.mcqs;return{total:m.length,pub:m.filter(x=>x.status==='published').length,draft:m.filter(x=>x.status==='draft').length,arch:m.filter(x=>x.status==='archived').length};}
 function viewDashboard(c){setTitle('Dashboard','Overview • live data from your database — no fake numbers');
@@ -954,8 +955,8 @@ function dupCheck(){const qEl=$('#fQ');const q=stripHtml(qEl?.innerHTML||'').toL
    if(e.includes(q.slice(0,25))||q.includes(e.slice(0,25)))return true;
    const ew=norm(e);if(!ew.length||!qw.size)return false;const hit=ew.filter(w=>qw.has(w)).length;return hit/Math.max(ew.length,qw.size)>=0.5;});
  box.innerHTML=sim?`<div class="notice" style="margin-top:10px">⚠️ <b>Possible duplicate!</b> Milta-julta sawal pehle se hai: Q${sim.questionNumber} — ${stdName(sim.standardId)} • ${subjName(sim.subjectId)} • ${esc(chapName(sim.chapterId))}. Dono ko review karo, auto-delete nahi hoga.</div>`:'';}
-function refreshPreview(){const p=$('#livePrev');if(!p)return;const q=$('#fQ')?.innerHTML||'<p class="muted">Question preview yahan dikhega…</p>';const opts=readOptions();const _dg=diagramFromForm();const _dgHtml=_dg?renderDiagram(_dg):'';
- p.innerHTML=`<div class="q"><div class="qtext"><b>Q${$('#fNo')?.value||1}.</b> ${fmtMath(q)}</div>${_dgHtml}<div class="opts">${opts.map(o=>`<div class="opt"><b>(${o.id})</b> ${fmtMath(o.html)||'<span class="muted">—</span>'}</div>`).join('')}</div><div class="small muted" style="margin-top:8px">Correct: ${readCorrect().join(', ')||'—'} • ${$('#fDiff')?.value||''} • ${$('#fType')?.selectedOptions?.[0]?.text||''}</div></div>`;
+function refreshPreview(){const p=$('#livePrev');if(!p)return;const q=$('#fQ')?.innerHTML||'<p class="muted">Question preview yahan dikhega…</p>';const opts=readOptions();const _dg=diagramFromForm();const _dgHtml=_dg?renderDiagram(_dg,(state.settings.qSize||14)/14):'';
+ p.innerHTML=`<div class="q"><div class="qtext"><b>Q${$('#fNo')?.value||1}.</b> ${fmtAllMath(q)}</div>${_dgHtml}<div class="opts">${opts.map(o=>`<div class="opt"><b>(${o.id})</b> ${fmtAllMath(o.html)||'<span class="muted">—</span>'}</div>`).join('')}</div><div class="small muted" style="margin-top:8px">Correct: ${readCorrect().join(', ')||'—'} • ${$('#fDiff')?.value||''} • ${$('#fType')?.selectedOptions?.[0]?.text||''}</div></div>`;
  const _sol=$('#fSol')?.innerHTML||'';if(stripHtml(_sol))p.innerHTML+=`<div class="card" style="margin-top:10px"><b>💡 AI Solution — preview</b><div style="margin-top:6px;line-height:1.55">${solStepsHtml(_sol)}</div></div>`;
  try{if(window.katex)$$('#livePrev [data-katex]').forEach(el=>{try{katex.render(el.dataset.katex,el);}catch(e){}});}catch(e){}}
 async function saveMCQ(status,addNext,preview){try{const ch=$('#fCh').value;if(!ch){const qb=$('#quickChBox');if(qb)qb.style.display='block';const qn=$('#quickChName');if(qn)qn.focus();return toast('⚠️ Pehle chapter banao — neeche wale box me chapter ka naam likh ke "+ Chapter banao" dabao, phir Save karo');}
@@ -1407,9 +1408,10 @@ function katexifyText(s){
   t=t.replace(/\\\((.+?)\\\)/g,function(m0,tex){return '<span class="ktex" data-katex="'+esc(tex.trim())+'">'+esc(tex.trim())+'</span>';});
   t=t.replace(/\\\[([\s\S]+?)\\\]/g,function(m0,tex){return '<span class="ktex" data-katex="'+esc(tex.trim())+'">'+esc(tex.trim())+'</span>';});
   return t;}).join('');}
-/* Solution-only maths: fmtMath (10^9 -> sup, H2O -> sub, (a)/(b) -> fraction) + KaTeX
-   + bare fractions (9/5, 3.2/2.1 -> stacked fraction). Sirf text nodes badalte hain. */
-function fmtSolMath(s){
+/* UNIVERSAL maths (Harry 27 Nov 2026): KaTeX + fmtMath (10^9 -> sup, H2O -> sub, (a)/(b) -> fraction)
+   + bare fractions. Used for QUESTION + OPTIONS + SOLUTION + explanation — har jagah, har tarah ka formula.
+   fmtMath sirf plain patterns karta hai; fmtAllMath usme KaTeX ($...$) bhi jodta hai. Sirf text nodes badalte hain. */
+function fmtAllMath(s){
  if(!s)return s;
  var t=fmtMath(katexifyText(s));
  t=t.split(/(<[^>]+>)/g).map(function(part){
@@ -1430,7 +1432,7 @@ function solStepsHtml(solution){
  var n=steps.length;
  return '<div class="solsteps">'+steps.map(function(st,i){
   var isFinal=(i===n-1);
-  return '<div class="'+(isFinal?'solstep solfinal':'solstep')+'"><span class="solnum">'+(isFinal?'✓':(i+1))+'</span><span class="solsteptext">'+fmtSolMath(st)+'</span></div>';
+  return '<div class="'+(isFinal?'solstep solfinal':'solstep')+'"><span class="solnum">'+(isFinal?'✓':(i+1))+'</span><span class="solsteptext">'+fmtAllMath(st)+'</span></div>';
  }).join('')+'</div>';}
 function examYearTag(m){const p=[];if(m.dpp)p.push('DPP '+m.dpp);if(m.year)p.push(m.year);if(m.exam&&m.exam.length)p.push(m.exam.join(' / '));return p.length?`<span class="qtag"><i><b>(${p.join(' - ')})</b></i></span>`:'';}
 /* SMART OPTION LAYOUT — Word/Excel jaisa "jagah hai to wahin likho":
@@ -1485,15 +1487,18 @@ const VP_DIAGRAM={type:'line',ticks:false,grid:true,xLabel:'મોલઅંશ',
  ]};
 const DIAG_EX_LINE={type:'line',title:'ઉદાહરણ: તાપમાન vs સમય',xLabel:'સમય (મિનિટ)',yLabel:'તાપમાન (°C)',xMin:0,xMax:10,yMin:0,yMax:100,lines:[{pts:[[0,20],[10,90]]}],points:[{x:0,y:20,label:'A'},{x:10,y:90,label:'B'}]};
 const DIAG_EX_BAR={type:'bar',title:'ઉદાહરણ: વિદ્યાર્થીઓની સંખ્યા',xLabel:'વિષય',yLabel:'વિદ્યાર્થીઓ',yMin:0,yMax:50,bars:[{label:'ભૌતિક',value:40},{label:'રસાયણ',value:32},{label:'જીવ',value:45}]};
-function renderDiagram(d){
+function renderDiagram(d,scale){
  if(!d||typeof d!=='object'||!d.type)return '';
+ const S=(typeof scale==='number'&&scale>0)?scale:1;
+ const fs=n=>{const r=Math.round(n*S*10)/10;return String(r);};
+ const yLabX=+(30*S+6).toFixed(1);
  if(d.type!=='line'&&d.type!=='bar')return '';
  const W=560,H=360,L=56,R=28,T=30,B=46,PW=W-L-R,PH=H-T-B;
  const escA=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  let inner='';
- if(d.title)inner+=`<text x="${W/2}" y="15" text-anchor="middle" font-size="26" font-weight="700" fill="#111">${escA(d.title)}</text>`;
- inner+=`<line x1="${L}" y1="${T+PH}" x2="${W-R}" y2="${T+PH}" stroke="#111" stroke-width="1.6"/>`;
- inner+=`<line x1="${L}" y1="${T+PH}" x2="${L}" y2="${T}" stroke="#111" stroke-width="1.6"/>`;
+ if(d.title)inner+=`<text x="${W/2}" y="15" text-anchor="middle" font-size="${fs(26)}" font-weight="700" fill="#111">${escA(d.title)}</text>`;
+ inner+=`<line x1="${L}" y1="${T+PH}" x2="${W-R}" y2="${T+PH}" stroke="#111" stroke-width="${fs(1.6)}"/>`;
+ inner+=`<line x1="${L}" y1="${T+PH}" x2="${L}" y2="${T}" stroke="#111" stroke-width="${fs(1.6)}"/>`;
  inner+=`<polygon points="${W-R},${T+PH} ${W-R-8},${T+PH-4} ${W-R-8},${T+PH+4}" fill="#111"/>`;
  inner+=`<polygon points="${L},${T} ${L-4},${T+8} ${L+4},${T+8}" fill="#111"/>`;
  const showTicks=d.ticks!==false;
@@ -1503,47 +1508,47 @@ function renderDiagram(d){
   const yMin=d.yMin||0;
   const n=Math.max(1,bars.length),slot=PW/n,bw=Math.min(56,slot*0.55);
   const X=i=>L+slot*i+slot/2, Y=v=>T+PH-((v-yMin)/(yMax-yMin))*PH;
-  if(showTicks)[0,0.5,1].forEach(f=>{const v=yMin+(yMax-yMin)*f;inner+=`<line x1="${L-4}" y1="${Y(v)}" x2="${L}" y2="${Y(v)}" stroke="#111" stroke-width="1"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" font-size="20" fill="#333">${escA(Math.round(v))}</text>`;});
+  if(showTicks)[0,0.5,1].forEach(f=>{const v=yMin+(yMax-yMin)*f;inner+=`<line x1="${L-4}" y1="${Y(v)}" x2="${L}" y2="${Y(v)}" stroke="#111" stroke-width="1"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" font-size="${fs(20)}" fill="#333">${escA(Math.round(v))}</text>`;});
   bars.forEach((b,i)=>{const v=+b.value||0,x=X(i)-bw/2,y=Y(v),h=Math.max(0,T+PH-y);
    inner+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${escA(b.color||'#2563eb')}" stroke="#111" stroke-width="1"/>`;
-   inner+=`<text x="${X(i).toFixed(1)}" y="${(y-5).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#111">${escA(v)}</text>`;
-   inner+=`<text x="${X(i).toFixed(1)}" y="${T+PH+18}" text-anchor="middle" font-size="12" fill="#111">${escA(b.label||'')}</text>`;});
-  if(d.xLabel)inner+=`<text x="${L+PW/2}" y="${H-6}" text-anchor="middle" font-size="30" font-weight="600" fill="#111">${escA(d.xLabel)}</text>`;
-  if(d.yLabel)inner+=`<text x="36" y="${T+PH/2}" text-anchor="middle" font-size="30" font-weight="600" fill="#111" transform="rotate(-90 36 ${T+PH/2})">${escA(d.yLabel)}</text>`;
+   inner+=`<text x="${X(i).toFixed(1)}" y="${(y-5).toFixed(1)}" text-anchor="middle" font-size="${fs(12)}" font-weight="700" fill="#111">${escA(v)}</text>`;
+   inner+=`<text x="${X(i).toFixed(1)}" y="${T+PH+18}" text-anchor="middle" font-size="${fs(12)}" fill="#111">${escA(b.label||'')}</text>`;});
+  if(d.xLabel)inner+=`<text x="${L+PW/2}" y="${H-6}" text-anchor="middle" font-size="${fs(30)}" font-weight="600" fill="#111">${escA(d.xLabel)}</text>`;
+  if(d.yLabel)inner+=`<text x="${yLabX}" y="${T+PH/2}" text-anchor="middle" font-size="${fs(30)}" font-weight="600" fill="#111" transform="rotate(-90 ${yLabX} ${T+PH/2})">${escA(d.yLabel)}</text>`;
   return `<div class="diag"><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:520px;height:auto;display:block;margin:6px auto" xmlns="http://www.w3.org/2000/svg" role="img">${inner}</svg></div>`;
  }
  const xMin=d.xMin||0,xMax=(d.xMax!=null?d.xMax:1),yMin=d.yMin||0,yMax=(d.yMax!=null?d.yMax:100);
  const X=x=>L+((x-xMin)/(xMax-xMin))*PW, Y=y=>T+PH-((y-yMin)/(yMax-yMin))*PH;
  if(d.grid){[0.25,0.5,0.75].forEach(f=>{inner+=`<line x1="${(L+PW*f).toFixed(1)}" y1="${T}" x2="${(L+PW*f).toFixed(1)}" y2="${T+PH}" stroke="#e2e8f0" stroke-width="1"/>`;inner+=`<line x1="${L}" y1="${(T+PH*(1-f)).toFixed(1)}" x2="${L+PW}" y2="${(T+PH*(1-f)).toFixed(1)}" stroke="#e2e8f0" stroke-width="1"/>`;});}
  if(showTicks){
-  [0,0.5,1].forEach(f=>{const xv=xMin+(xMax-xMin)*f;inner+=`<line x1="${X(xv).toFixed(1)}" y1="${T+PH}" x2="${X(xv).toFixed(1)}" y2="${T+PH+4}" stroke="#111" stroke-width="1"/><text x="${X(xv).toFixed(1)}" y="${T+PH+18}" text-anchor="middle" font-size="20" fill="#333">${escA(+xv.toFixed(2))}</text>`;});
-  [0,0.5,1].forEach(f=>{const yv=yMin+(yMax-yMin)*f;inner+=`<line x1="${L-4}" y1="${Y(yv).toFixed(1)}" x2="${L}" y2="${Y(yv).toFixed(1)}" stroke="#111" stroke-width="1"/><text x="${L-8}" y="${(Y(yv)+4).toFixed(1)}" text-anchor="end" font-size="20" fill="#333">${escA(Math.round(yv))}</text>`;});
+  [0,0.5,1].forEach(f=>{const xv=xMin+(xMax-xMin)*f;inner+=`<line x1="${X(xv).toFixed(1)}" y1="${T+PH}" x2="${X(xv).toFixed(1)}" y2="${T+PH+4}" stroke="#111" stroke-width="1"/><text x="${X(xv).toFixed(1)}" y="${T+PH+18}" text-anchor="middle" font-size="${fs(20)}" fill="#333">${escA(+xv.toFixed(2))}</text>`;});
+  [0,0.5,1].forEach(f=>{const yv=yMin+(yMax-yMin)*f;inner+=`<line x1="${L-4}" y1="${Y(yv).toFixed(1)}" x2="${L}" y2="${Y(yv).toFixed(1)}" stroke="#111" stroke-width="1"/><text x="${L-8}" y="${(Y(yv)+4).toFixed(1)}" text-anchor="end" font-size="${fs(20)}" fill="#333">${escA(Math.round(yv))}</text>`;});
  }
- (d.vlines||[]).forEach(v=>{inner+=`<line x1="${X(v.x).toFixed(1)}" y1="${Y(v.from!=null?v.from:yMin).toFixed(1)}" x2="${X(v.x).toFixed(1)}" y2="${Y(v.to!=null?v.to:yMax).toFixed(1)}" stroke="${escA(v.color||'#555')}" stroke-width="${v.width||1.2}"/>`;});
- (d.hlines||[]).forEach(v=>{inner+=`<line x1="${X(v.from!=null?v.from:xMin).toFixed(1)}" y1="${Y(v.y).toFixed(1)}" x2="${X(v.to!=null?v.to:xMax).toFixed(1)}" y2="${Y(v.y).toFixed(1)}" stroke="${escA(v.color||'#555')}" stroke-width="${v.width||1.2}"/>`;});
- (d.lines||[]).forEach(ln=>{const pts=(ln.pts||[]).map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ');if(!pts)return;inner+=`<polyline points="${pts}" fill="none" stroke="${escA(ln.color||'#111')}" stroke-width="${ln.width||2}" ${ln.dashed?'stroke-dasharray="7 5"':''}/>`;});
+ (d.vlines||[]).forEach(v=>{inner+=`<line x1="${X(v.x).toFixed(1)}" y1="${Y(v.from!=null?v.from:yMin).toFixed(1)}" x2="${X(v.x).toFixed(1)}" y2="${Y(v.to!=null?v.to:yMax).toFixed(1)}" stroke="${escA(v.color||'#555')}" stroke-width="${fs(v.width||1.2)}"/>`;});
+ (d.hlines||[]).forEach(v=>{inner+=`<line x1="${X(v.from!=null?v.from:xMin).toFixed(1)}" y1="${Y(v.y).toFixed(1)}" x2="${X(v.to!=null?v.to:xMax).toFixed(1)}" y2="${Y(v.y).toFixed(1)}" stroke="${escA(v.color||'#555')}" stroke-width="${fs(v.width||1.2)}"/>`;});
+ (d.lines||[]).forEach(ln=>{const pts=(ln.pts||[]).map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ');if(!pts)return;inner+=`<polyline points="${pts}" fill="none" stroke="${escA(ln.color||'#111')}" stroke-width="${fs(ln.width||2)}" ${ln.dashed?'stroke-dasharray="7 5"':''}/>`;});
  const ptSize=(d.points||[]).length<=8?32:(d.points||[]).length<=12?26:(d.points||[]).length<=16?22:18;
- (d.points||[]).forEach(p=>{const x=X(p.x),y=Y(p.y);inner+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="${escA(p.color||'#111')}"/>`;if(p.label!=null&&p.label!==''){const dx=p.dx!=null?p.dx:7,dy=p.dy!=null?p.dy:4,an=p.anchor||'start';inner+=`<text x="${(x+dx).toFixed(1)}" y="${(y+dy).toFixed(1)}" text-anchor="${an}" font-size="${ptSize}" font-weight="700" fill="#111">${escA(p.label)}</text>`;}});
- if(d.xLabel)inner+=`<text x="${L+PW/2}" y="${H-6}" text-anchor="middle" font-size="30" font-weight="600" fill="#111">${escA(d.xLabel)}</text>`;
- if(d.yLabel)inner+=`<text x="36" y="${T+PH/2}" text-anchor="middle" font-size="30" font-weight="600" fill="#111" transform="rotate(-90 36 ${T+PH/2})">${escA(d.yLabel)}</text>`;
+ (d.points||[]).forEach(p=>{const x=X(p.x),y=Y(p.y);inner+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${fs(4.5)}" fill="${escA(p.color||'#111')}"/>`;if(p.label!=null&&p.label!==''){const dx=p.dx!=null?p.dx:7,dy=p.dy!=null?p.dy:4,an=p.anchor||'start';inner+=`<text x="${(x+dx*S).toFixed(1)}" y="${(y+dy*S).toFixed(1)}" text-anchor="${an}" font-size="${fs(ptSize)}" font-weight="700" fill="#111">${escA(p.label)}</text>`;}});
+ if(d.xLabel)inner+=`<text x="${L+PW/2}" y="${H-6}" text-anchor="middle" font-size="${fs(30)}" font-weight="600" fill="#111">${escA(d.xLabel)}</text>`;
+ if(d.yLabel)inner+=`<text x="${yLabX}" y="${T+PH/2}" text-anchor="middle" font-size="${fs(30)}" font-weight="600" fill="#111" transform="rotate(-90 ${yLabX} ${T+PH/2})">${escA(d.yLabel)}</text>`;
  return `<div class="diag"><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:520px;height:auto;display:block;margin:6px auto" xmlns="http://www.w3.org/2000/svg" role="img">${inner}</svg></div>`;
 }
 /* Editor helpers — Diagram JSON */
 function diagParse(){try{const t=($('#fDiagram')?.value||'').trim();if(!t)return null;const d=JSON.parse(t);if(!d||typeof d!=='object'||!d.type)return null;return d;}catch(e){return{__err:String(e.message||e)};}}
 function diagramFromForm(){const d=diagParse();if(d&&d.__err)return null;return d;}
-function diagPreview(){const el=$('#fDiagPrev'),er=$('#fDiagErr');if(!el)return;const d=diagParse();if(d&&d.__err){if(er)er.textContent='JSON galat hai: '+d.__err;el.innerHTML='';return;}if(er)er.textContent='';el.innerHTML=d?renderDiagram(d):'';}
+function diagPreview(){const el=$('#fDiagPrev'),er=$('#fDiagErr');if(!el)return;const d=diagParse();if(d&&d.__err){if(er)er.textContent='JSON galat hai: '+d.__err;el.innerHTML='';return;}if(er)er.textContent='';el.innerHTML=d?renderDiagram(d,(state.settings.qSize||14)/14):'';}
 function diagTypeChange(){const t=$('#fDType')?.value||'';const ta=$('#fDiagram');if(!ta)return;if(!t){ta.value='';diagPreview();return;}if(!ta.value.trim())ta.value=JSON.stringify(t==='bar'?DIAG_EX_BAR:DIAG_EX_LINE,null,1);diagPreview();}
 function diagLoadExample(k){const ta=$('#fDiagram');if(!ta)return;const d=k==='vp'?VP_DIAGRAM:(k==='bar'?DIAG_EX_BAR:DIAG_EX_LINE);const tp=$('#fDType');if(tp)tp.value=d.type;ta.value=JSON.stringify(d,null,1);diagPreview();}
 function diagClear(){const ta=$('#fDiagram');if(ta)ta.value='';const tp=$('#fDType');if(tp)tp.value='';diagPreview();}
 function renderQHtml(m,i,mode){const s=state.settings;const showAns=mode.includes('answers');const showExpl=mode.includes('expl');
  const lay=optLayoutOf(m,i);const ind=qIndentEm(i),indPx=Math.round(ind*s.qSize);
  /* exam tag sawal ke text ke BAAD (float right): sawal poori chaudai me likha jaata hai; jagah ho to last line ke right me, nahi to uske neeche right me aata hai */
- let h=`<div class="q"><div class="qtext qflex" style="font-size:${s.qSize}px;line-height:${s.lineSpacing};font-weight:700"><b class="qno" style="flex:none;width:${ind}em">Q${i})</b><span class="qbody">${fmtMath(inlineHtml(m.questionHtml))}${examYearTag(m)}</span></div>`;
- if(m.diagram)h+=renderDiagram(m.diagram);
- const optSp=m.options.map((o,oi)=>`<span><b>(${oi+1})</b> ${fmtMath(inlineHtml(o.html))}</span>`).join('');
+ let h=`<div class="q"><div class="qtext qflex" style="font-size:${s.qSize}px;line-height:${s.lineSpacing};font-weight:700"><b class="qno" style="flex:none;width:${ind}em">Q${i})</b><span class="qbody">${fmtAllMath(inlineHtml(m.questionHtml))}${examYearTag(m)}</span></div>`;
+ if(m.diagram)h+=renderDiagram(m.diagram,(state.settings.qSize||14)/14);
+ const optSp=m.options.map((o,oi)=>`<span><b>(${oi+1})</b> ${fmtAllMath(inlineHtml(o.html))}</span>`).join('');
  if(lay==='row')h+=`<div class="opts-row" style="font-size:${s.optSize}px;line-height:${s.lineSpacing};padding-left:${indPx}px">${optSp}</div>`;
  else if(lay==='grid')h+=`<div class="opts-grid" style="font-size:${s.optSize}px;line-height:${s.lineSpacing};padding-left:${indPx}px">${optSp}</div>`;
- else{h+=`<div class="opts" style="font-size:${s.optSize}px;padding-left:${indPx}px">`+m.options.map((o,oi)=>`<div class="opt"><b>(${oi+1})</b> ${fmtMath(inlineHtml(o.html))}</div>`).join('')+'</div>';}
+ else{h+=`<div class="opts" style="font-size:${s.optSize}px;padding-left:${indPx}px">`+m.options.map((o,oi)=>`<div class="opt"><b>(${oi+1})</b> ${fmtAllMath(inlineHtml(o.html))}</div>`).join('')+'</div>';}
  if(showAns)h+=`<div class="ans" style="font-size:${s.optSize}px">Answer: (${m.correctAnswers.map(a=>optNum(m,a)).join(', ')})</div>`;
  if(showExpl&&stripHtml(m.explanation))h+=`<div class="expl" style="font-size:${s.optSize}px"><b>Explanation:</b> ${m.explanation}</div>`;
  return h+'</div>';}
@@ -2173,7 +2178,7 @@ function cbtExamView(c) {
   }).join('');
   const opts = q.options.map(o => {
     const sel = t.answers[q.id] === o.id;
-    return `<label class="cbt-opt ${sel ? 'sel' : ''}"><input type="radio" name="cbtOpt" ${sel ? 'checked' : ''} onchange="cbtSelectOpt('${q.id}','${o.id}')"><span class="onum">(${cbtOptLabel(q, o.id)})</span><span>${fmtMath(inlineHtml(o.html))}</span></label>`;
+    return `<label class="cbt-opt ${sel ? 'sel' : ''}"><input type="radio" name="cbtOpt" ${sel ? 'checked' : ''} onchange="cbtSelectOpt('${q.id}','${o.id}')"><span class="onum">(${cbtOptLabel(q, o.id)})</span><span>${fmtAllMath(inlineHtml(o.html))}</span></label>`;
   }).join('');
   c.innerHTML = `
   <div class="cbt-topbar">
@@ -2188,8 +2193,8 @@ function cbtExamView(c) {
   <div class="cbt-tabs">${tabs}</div>
   <div class="cbt-qcard">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Question ${t.current + 1}</b><span class="small muted">${esc(subjName(q.subjectId))} • ${esc(chapName(q.chapterId))}</span></div>
-    <div class="cbt-qtext" style="margin-top:8px">${fmtMath(inlineHtml(q.questionHtml))}</div>
-    ${q.diagram?renderDiagram(q.diagram):''}
+    <div class="cbt-qtext" style="margin-top:8px">${fmtAllMath(inlineHtml(q.questionHtml))}</div>
+    ${q.diagram?renderDiagram(q.diagram,(cbtApplyZoom()||28)/28):''}
     <div style="margin-top:10px">${opts}</div>
     <p class="small muted" style="margin-top:8px">Progress auto-save hota rahega — browser band ho jaye to test resume ho jayega.</p>
   </div>
@@ -2295,11 +2300,11 @@ function cbtResultView(c) {
     return `<tr><td><b>${esc(subjName(id))}</b></td><td>${s.total}</td><td style="color:#16a34a"><b>${s.correct}</b></td><td style="color:#dc2626"><b>${s.wrong}</b></td><td>${s.skipped}</td><td><b>${s.correct * r.correctMarks - s.wrong * r.wrongMarks}</b></td></tr>`;
   }).join('');
   const review = r.detail.map(d => {
-    const your = d.selected ? '(' + cbtOptLabel(d, d.selected) + ') ' + fmtMath(inlineHtml((d.options.find(o => o.id === d.selected) || {}).html || '')) : '<i>Not attempted</i>';
-    const right = d.correctAnswers.map(a => '(' + cbtOptLabel(d, a) + ') ' + fmtMath(inlineHtml((d.options.find(o => o.id === a) || {}).html || ''))).join(', ');
+    const your = d.selected ? '(' + cbtOptLabel(d, d.selected) + ') ' + fmtAllMath(inlineHtml((d.options.find(o => o.id === d.selected) || {}).html || '')) : '<i>Not attempted</i>';
+    const right = d.correctAnswers.map(a => '(' + cbtOptLabel(d, a) + ') ' + fmtAllMath(inlineHtml((d.options.find(o => o.id === a) || {}).html || ''))).join(', ');
     return `<div style="padding:10px 0;border-bottom:1px solid var(--line)">
-      <div style="display:flex;gap:8px;align-items:baseline"><b style="flex:none">Q${d.n}.</b><span style="flex:1">${fmtMath(inlineHtml(d.questionHtml))}</span><span style="flex:none;font-weight:800;color:${d.isCorrect ? '#16a34a' : (d.selected ? '#dc2626' : '#64748b')}">${d.isCorrect ? '✓ Correct' : (d.selected ? '✗ Wrong' : '— Skipped')}</span></div>
-      <div class="small" style="margin-top:4px">Your answer: ${your}<br>Correct answer: ${right}${d.explanation ? '<br><span class="muted">Explanation: ' + fmtMath(inlineHtml(d.explanation)) + '</span>' : ''}${d.timeSpent ? ' <span class="muted">• Time: ' + d.timeSpent + 's</span>' : ''}</div>
+      <div style="display:flex;gap:8px;align-items:baseline"><b style="flex:none">Q${d.n}.</b><span style="flex:1">${fmtAllMath(inlineHtml(d.questionHtml))}</span><span style="flex:none;font-weight:800;color:${d.isCorrect ? '#16a34a' : (d.selected ? '#dc2626' : '#64748b')}">${d.isCorrect ? '✓ Correct' : (d.selected ? '✗ Wrong' : '— Skipped')}</span></div>
+      <div class="small" style="margin-top:4px">Your answer: ${your}<br>Correct answer: ${right}${d.explanation ? '<br><span class="muted">Explanation: ' + fmtAllMath(inlineHtml(d.explanation)) + '</span>' : ''}${d.timeSpent ? ' <span class="muted">• Time: ' + d.timeSpent + 's</span>' : ''}</div>
     </div>`;
   }).join('');
   c.innerHTML = `
@@ -2557,10 +2562,10 @@ function cbtScorecardHtml(r) {
     <table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="background:#0f2040;color:#fff"><th style="padding:8px;text-align:left">Subject</th><th style="padding:8px;text-align:left">Total</th><th style="padding:8px;text-align:left">Correct</th><th style="padding:8px;text-align:left">Wrong</th><th style="padding:8px;text-align:left">Skipped</th><th style="padding:8px;text-align:left">Score</th></tr>${subjRows}</table>
   </div>`;
   const items = r.detail.map(d => {
-    const your = d.selected ? '(' + cbtOptLabel(d, d.selected) + ') ' + fmtMath(inlineHtml((d.options.find(o => o.id === d.selected) || {}).html || '')) : '<i>Not attempted</i>';
-    const right = d.correctAnswers.map(a => '(' + cbtOptLabel(d, a) + ') ' + fmtMath(inlineHtml((d.options.find(o => o.id === a) || {}).html || ''))).join(', ');
+    const your = d.selected ? '(' + cbtOptLabel(d, d.selected) + ') ' + fmtAllMath(inlineHtml((d.options.find(o => o.id === d.selected) || {}).html || '')) : '<i>Not attempted</i>';
+    const right = d.correctAnswers.map(a => '(' + cbtOptLabel(d, a) + ') ' + fmtAllMath(inlineHtml((d.options.find(o => o.id === a) || {}).html || ''))).join(', ');
     const col = d.isCorrect ? '#16a34a' : (d.selected ? '#dc2626' : '#64748b');
-    return `<div style="padding:8px 0;border-bottom:1px solid #e2e8f0;font-size:12.5px;line-height:1.45"><div style="display:flex;gap:8px"><b style="flex:none">Q${d.n}.</b><span style="flex:1">${fmtMath(inlineHtml(d.questionHtml))}</span><b style="flex:none;color:${col}">${d.isCorrect ? '✓ Correct' : (d.selected ? '✗ Wrong' : '— Skipped')}</b></div><div style="margin-top:3px;color:#334155">Your answer: ${your}<br>Correct answer: ${right}${d.explanation ? '<br><span style="color:#64748b">Explanation: ' + fmtMath(inlineHtml(d.explanation)) + '</span>' : ''}</div></div>`;
+    return `<div style="padding:8px 0;border-bottom:1px solid #e2e8f0;font-size:12.5px;line-height:1.45"><div style="display:flex;gap:8px"><b style="flex:none">Q${d.n}.</b><span style="flex:1">${fmtAllMath(inlineHtml(d.questionHtml))}</span><b style="flex:none;color:${col}">${d.isCorrect ? '✓ Correct' : (d.selected ? '✗ Wrong' : '— Skipped')}</b></div><div style="margin-top:3px;color:#334155">Your answer: ${your}<br>Correct answer: ${right}${d.explanation ? '<br><span style="color:#64748b">Explanation: ' + fmtAllMath(inlineHtml(d.explanation)) + '</span>' : ''}</div></div>`;
   });
   const per = 6, pages = [page1];
   for (let i = 0; i < items.length; i += per) {
