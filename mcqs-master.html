@@ -2890,11 +2890,11 @@ function viewSettings(c){setTitle('Application Settings','Language, autosave, de
  <div class="row" style="margin-top:14px"><button class="btn" onclick="saveAppSettings()">💾 Save Settings</button></div>
  <p class="small muted" style="margin-top:12px">Cloud sync: <b>Bijli Manager (MCQs Master) se available hai</b> — Backup &amp; Restore &gt; Cloud Sync se Supabase pe Save / Load karo. Wahi Sync Key chalti hai jo Bijli ki hai.</p></div>
  <div class="card" style="max-width:640px;margin-top:14px"><h3>🤖 AI Chat — API Keys</h3>
- <p class="small muted">AI Chat ke liye API key chahiye. <b>Free wali pehle lo</b> — Gemini, Groq, OpenRouter, Mistral free hain. Ek provider me <b>ek se zyada keys</b> daal sakte ho (har line pe ek key) — ek ki limit khatam ho to dusri apne aap chalegi. Order: Gemini → Groq → OpenRouter → Mistral → OpenAI → Claude. Key kisi ko mat bhejo — ye password jaisi hoti hai, sirf is device me save hoti hai, backup me nahi jati.</p>
- ${AI_CHAT_PROVIDERS.map(p=>`<label>${p.label} ${p.free?'(FREE)':'(PAID)'} — key${p.id==='gemini'?' • aistudio.google.com/apikey':p.id==='groq'?' • console.groq.com/keys':p.id==='openrouter'?' • openrouter.ai/keys':p.id==='mistral'?' • console.mistral.ai':p.id==='openai'?' • platform.openai.com/api-keys':' • platform.claude.com/settings/keys'}</label><textarea id="aiKey_${p.id}" rows="2" style="width:100%;font-family:monospace;font-size:12px" placeholder="${p.label} ki key yahan paste karo (ek line pe ek key)">${esc(((aiKeys()[p.id]||[]).join('\\n')))}</textarea>`).join('')}
+ <p class="small muted">AI Chat ke liye API key chahiye. <b>Free wali pehle lo</b> — Gemini, Groq, OpenRouter, Mistral free hain. Har provider me <b>jitni marzi keys</b> daal sakte ho — neeche <b>➕ Add New API</b> dabao, har key ka apna dabba banega. Ek ki limit khatam ho to dusri apne aap chalegi. Order: Gemini → Groq → OpenRouter → Mistral → OpenAI → Claude. Key kisi ko mat bhejo — ye password jaisi hoti hai, sirf is device me save hoti hai, backup me nahi jati.</p>
+ ${AI_CHAT_PROVIDERS.map(p=>{const ks=aiKeys()[p.id]||[];const fields=ks.length?ks:[''];return `<label>${p.label} ${p.free?'(FREE)':'(PAID)'} — key${p.id==='gemini'?' • aistudio.google.com/apikey':p.id==='groq'?' • console.groq.com/keys':p.id==='openrouter'?' • openrouter.ai/keys':p.id==='mistral'?' • console.mistral.ai':p.id==='openai'?' • platform.openai.com/api-keys':' • platform.claude.com/settings/keys'}</label><div id="aiKeyList_${p.id}">${fields.map(k=>aiKeyFieldHtml(p.id,k)).join('')}</div><button type="button" class="btn outline small" style="margin:2px 0 10px" onclick="aiAddKeyField('${p.id}')">➕ Add New API</button>`;}).join('')}
  <div class="row" style="margin-top:10px"><button class="btn" onclick="aiSaveKeysFromForm();toast('AI keys save ho gayi ✓')">💾 Save AI Keys</button><button class="btn outline" onclick="aiTestKeys()">🧪 Test Keys</button></div>
  <p class="small muted" id="aiKeyStatus" style="margin-top:10px;line-height:1.8"></p></div>`;}
-async function saveAppSettings(){Object.assign(state.settings,{institute:$('#stInst').value,academicYear:$('#stYear').value,language:$('#stLang').value,defaultDifficulty:$('#stDiff').value,perPage:+$('#stPer').value||20,autosave:$('#stAuto').checked});if(document.getElementById('aiKey_gemini'))aiSaveKeysFromForm();await saveSettings();toast('Settings save ho gaye ✓');}
+async function saveAppSettings(){Object.assign(state.settings,{institute:$('#stInst').value,academicYear:$('#stYear').value,language:$('#stLang').value,defaultDifficulty:$('#stDiff').value,perPage:+$('#stPer').value||20,autosave:$('#stAuto').checked});if(document.getElementById('aiKeyList_gemini'))aiSaveKeysFromForm();await saveSettings();toast('Settings save ho gaye ✓');}
 async function viewStorage(c){setTitle('Storage Information','IndexedDB — kitna data hai, kahan hai');let est={usage:0,quota:0};try{est=await navigator.storage.estimate();}catch(e){}
  const rows=[['Chapters',state.chapters.length],['MCQs',state.mcqs.length],['Collections',state.collections.length],['PDF Presets',state.presets.length],['Export History',state.history.length]];
  c.innerHTML=`<div class="grid g2"><div class="card"><h3>Usage</h3><dl class="kv"><dt>Database</dt><dd><b>PCB_MCQ_STUDIO_DB</b> (IndexedDB v2)</dd><dt>Estimated usage</dt><dd>${(est.usage/1024/1024).toFixed(2)} MB</dd><dt>Quota</dt><dd>${est.quota?(est.quota/1024/1024/1024).toFixed(1)+' GB':'—'}</dd><dt>Storage</dt><dd>Offline-first • localStorage me poora question bank store <b>nahi</b> hota</dd></dl>
@@ -2946,8 +2946,12 @@ const AI_CHAT_PROVIDERS=[
 ];
 function aiKeys(){try{return JSON.parse(localStorage.getItem(AI_KEYS_LS)||'{}')||{};}catch(e){return {};}}
 function aiSaveKeys(o){try{localStorage.setItem(AI_KEYS_LS,JSON.stringify(o));}catch(e){}}
-function aiKeysFromForm(){const o={};AI_CHAT_PROVIDERS.forEach(p=>{const el=document.getElementById('aiKey_'+p.id);if(!el)return;const ks=String(el.value||'').split(/\n/).map(s=>s.trim()).filter(Boolean);if(ks.length)o[p.id]=ks;});return o;}
+function aiKeysFromForm(){const o={};const inputs=document.querySelectorAll('.ai-key-input');inputs.forEach(el=>{const pid=el.getAttribute('data-provider');if(!pid)return;const v=String(el.value||'').trim();if(!v)return;(o[pid]=o[pid]||[]).push(v);});return o;}
 function aiSaveKeysFromForm(){const o=aiKeysFromForm();aiSaveKeys(o);return o;}
+function aiKeyFieldHtml(pid,val){return '<div class="row" style="margin:4px 0"><input type="password" class="ai-key-input" data-provider="'+pid+'" value="'+esc(val||'')+'" placeholder="key paste karo" style="flex:1;font-family:monospace;font-size:12px;min-width:0"><button type="button" class="btn outline small" onclick="aiToggleKeyVis(this)" title="Key dikhao/chhupao">\u{1F441}\uFE0F</button><button type="button" class="btn outline small" onclick="aiRemoveKeyField(this)" title="Ye key hatao">\u2715</button></div>';}
+function aiAddKeyField(pid){const list=document.getElementById('aiKeyList_'+pid);if(!list)return;const div=document.createElement('div');div.innerHTML=aiKeyFieldHtml(pid,'');list.appendChild(div.firstChild);const inps=list.querySelectorAll('.ai-key-input');const inp=inps[inps.length-1];if(inp)inp.focus();}
+function aiRemoveKeyField(btn){const row=btn.closest('.row');if(row)row.remove();}
+function aiToggleKeyVis(btn){const row=btn.closest('.row');if(!row)return;const inp=row.querySelector('.ai-key-input');if(!inp)return;inp.type=inp.type==='password'?'text':'password';}
 async function aiLoadChat(mcqId){try{const a=await dbAll('aiChats');const r=(a||[]).find(x=>x.id===mcqId);if(r)return r;}catch(e){}return {id:mcqId,messages:[],updatedAt:nowISO()};}
 async function aiSaveChat(rec){rec.updatedAt=nowISO();try{await dbPut('aiChats',rec);}catch(e){}}
 function aiSanitizeHist(hist){
@@ -2969,11 +2973,15 @@ function aiContextText(m){
  return 'Question: '+q+'\nOptions: '+opts+'\nCorrect answer: ('+ans+')\n'+(sol?'Official solution: '+sol+'\n':'')+'Chapter: '+(chapName(m.chapterId)||'')+' • Subject: '+(subjName(m.subjectId)||'')+' • Std: '+(stdName(m.standardId)||'');
 }
 async function aiCallProvider(p,key,sys,msgs){
- const res=await fetch(p.url(key),{method:'POST',headers:p.headers(key),body:JSON.stringify(p.body(sys,msgs))});
- if(!res.ok)return {ok:false,status:res.status};
- const j=await res.json();
- const text=(p.parse(j)||'').trim();
- return text?{ok:true,text}:{ok:false,status:'empty'};
+ for(let attempt=0;attempt<2;attempt++){
+  const res=await fetch(p.url(key),{method:'POST',headers:p.headers(key),body:JSON.stringify(p.body(sys,msgs))});
+  if(res.status===503&&attempt===0){await new Promise(r=>setTimeout(r,1500));continue;}
+  if(!res.ok)return {ok:false,status:res.status};
+  const j=await res.json();
+  const text=(p.parse(j)||'').trim();
+  return text?{ok:true,text}:{ok:false,status:'empty'};
+ }
+ return {ok:false,status:503};
 }
 async function aiChatAsk(mcqId,userText,histMsgs){
  const m=state.mcqs.find(x=>x.id===mcqId); if(!m)return {ok:false,error:'Question nahi mila'};
@@ -3079,6 +3087,7 @@ async function aiSend(text,auto){
 }
 function aiSendFromInput(){const i=document.getElementById('aiChatText');if(i)aiSend(i.value);}
 async function aiTestKeys(){
+ if(document.getElementById('aiKeyList_gemini'))aiSaveKeysFromForm();
  const keys=aiKeys();const st=document.getElementById('aiKeyStatus');
  const lines=[];
  for(const p of AI_CHAT_PROVIDERS){
