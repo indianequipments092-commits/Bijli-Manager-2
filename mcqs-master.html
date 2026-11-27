@@ -3112,6 +3112,9 @@ function aiMd(t){
  let s=esc(String(t||''));
  const codes=[];
  s=s.replace(/```([\s\S]*?)```/g,function(m,c){codes.push(c);return '@@AIMDCODE'+(codes.length-1)+'@@';});
+ const maths=[];
+ s=s.replace(/\\\[([\s\S]*?)\\\]/g,function(m,tex){maths.push(tex);return '@@AIMDMATH'+(maths.length-1)+'@@';});
+ s=s.replace(/\$\$([\s\S]*?)\$\$/g,function(m,tex){maths.push(tex);return '@@AIMDMATH'+(maths.length-1)+'@@';});
  s=s.replace(/`([^`\n]+)`/g,'<code class="aimd-icode">$1</code>');
  const lines=s.split('\n');
  let html='',inList=null,stepOpen=false;
@@ -3124,7 +3127,16 @@ function aiMd(t){
   const hm=line.match(/^(#{1,3})\s+(.*)$/);
   if(hm){closeList();closeStep();html+='<div class="aimd-h">'+aiMdInline(hm[2])+'</div>';continue;}
   const sm=line.match(/^(Step\s*\d+|પગલું\s*\d+)\s*[:.\-–]\s*(.*)$/i);
-  if(sm){closeList();closeStep();html+='<details class="aimd-step" open><summary><span><b>'+esc(sm[1])+'</b>'+(sm[2]?' — '+aiMdInline(sm[2]):'')+'</span><span class="aimd-caret">^</span></summary><div class="aimd-step-body">';stepOpen=true;continue;}
+  if(sm){
+   closeList();closeStep();
+   const full=sm[2]||'';
+   const pv=full.replace(/\*\*/g,'').replace(/`/g,'');
+   const preview=pv.length>60?pv.slice(0,60)+'…':pv;
+   html+='<details class="aimd-step" open><summary><span><b>'+esc(sm[1])+'</b>'+(preview?' — '+preview:'')+'</span><span class="aimd-caret">^</span></summary><div class="aimd-step-body">';
+   stepOpen=true;
+   if(full)html+=aiMdInline(full)+'<br>';
+   continue;
+  }
   const lm=line.match(/^[-*•]\s+(.*)$/);
   const nm=line.match(/^(\d+)[.)]\s+(.*)$/);
   if(lm||nm){
@@ -3137,6 +3149,7 @@ function aiMd(t){
  }
  closeList();closeStep();
  html=html.replace(/@@AIMDCODE(\d+)@@/g,function(m,i){return '<pre class="aimd-code">'+codes[+i]+'</pre>';});
+ html=html.replace(/@@AIMDMATH(\d+)@@/g,function(m,i){const tex=(maths[+i]||'').trim();return '<div style="text-align:center;margin:6px 0"><span class="ktex" data-katex="'+esc(tex)+'">'+esc(tex)+'</span></div>';});
  return html;
 }
 function aiCopyFallback(t){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(e){}ta.remove();}
