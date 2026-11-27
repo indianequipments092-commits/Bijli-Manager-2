@@ -406,6 +406,7 @@ body.cbt-dark.cbt-exam-mode .btn.outline:disabled{opacity:.45}
 .livepaper{padding:18px!important;box-shadow:none!important;border:1px solid var(--line)!important;border-radius:12px;max-height:60vh;overflow:auto;font-size:14px}
 .livepaper img{max-width:100%;height:auto}
 .paper .q img{max-width:100%;height:auto}
+.diag text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
 .tipcard{background:linear-gradient(135deg,#fffbeb,#fff)}
 @media(max-width:1100px){.addgrid{grid-template-columns:minmax(0,1fr)}.addside{position:static;order:2}.livepaper{max-height:none}}
 @media(max-width:640px){
@@ -1464,18 +1465,23 @@ function optLayoutOf(m,i){const s=state.settings;if(s.optLayout==='vertical')ret
      vlines:[{x,from,to}], hlines:[{y,from,to}], bars:[{label,value,color}]}
    renderDiagram(d) returns inline SVG (preview + Print me dikhta hai; Download PDF
    (html2canvas) me SVG poora nahi aa sakta — Print use karo). */
-const VP_DIAGRAM={type:'line',ticks:false,xLabel:'મોલઅંશ',yLabel:'બાષ્પદબાણ',xMin:0,xMax:1,yMin:0,yMax:100,
- lines:[{pts:[[0,60],[1,100]],dashed:true},{pts:[[0,0],[1,100]]},{pts:[[0,60],[1,0]]}],
- vlines:[{x:0.6,from:0,to:84}],
+/* Q70 vapour-pressure graph — POLISHED 27 Nov 2026 (Harry: labels overlap na ho, sahi jagah ho, classical nahi):
+   - Har line ka apna rang (total=blue dashed, p_B=red, p_A=green) — kaunsi line kaunsi hai, turant dikhe.
+   - R/S/T labels vertical line ke LEFT (anchor end) — right side pe wo apni hi line pe baithte the (overlap).
+   - Har text pe safed halo (.diag text CSS) — label line ke upar bhi aaye to padhne layak rahe.
+   - Halki grid — reading aasan, graph premium lage. */
+const VP_DIAGRAM={type:'line',ticks:false,grid:true,xLabel:'મોલઅંશ',yLabel:'બાષ્પદબાણ',xMin:0,xMax:1,yMin:0,yMax:100,
+ lines:[{pts:[[0,60],[1,100]],dashed:true,color:'#2563eb',width:4},{pts:[[0,0],[1,100]],color:'#dc2626',width:4},{pts:[[0,60],[1,0]],color:'#059669',width:4}],
+ vlines:[{x:0.6,from:0,to:84,color:'#64748b',width:2}],
  points:[
-  {x:0,y:0,label:'Q',dx:-8,dy:4,anchor:'end'},
-  {x:0,y:60,label:'Y',dx:7,dy:-6},
-  {x:1,y:100,label:'W',dx:8,dy:-4},
-  {x:1,y:0,label:'V',dx:2,dy:18},
-  {x:0.6,y:84,label:'R',dx:7,dy:4},
-  {x:0.6,y:60,label:'S',dx:7,dy:4},
-  {x:0.6,y:24,label:'T',dx:7,dy:4},
-  {x:0.6,y:0,label:'U',dx:2,dy:18}
+  {x:0,y:0,label:'Q',dx:-8,dy:28,anchor:'end',color:'#111'},
+  {x:0,y:60,label:'Y',dx:7,dy:-14,color:'#059669'},
+  {x:1,y:100,label:'W',dx:-8,dy:4,anchor:'end',color:'#dc2626'},
+  {x:1,y:0,label:'V',dx:6,dy:28,color:'#059669'},
+  {x:0.6,y:84,label:'R',dx:-8,dy:-6,anchor:'end',color:'#2563eb'},
+  {x:0.6,y:60,label:'S',dx:-8,dy:-6,anchor:'end',color:'#dc2626'},
+  {x:0.6,y:24,label:'T',dx:-8,dy:34,anchor:'end',color:'#059669'},
+  {x:0.6,y:0,label:'U',dx:2,dy:28,color:'#111'}
  ]};
 const DIAG_EX_LINE={type:'line',title:'ઉદાહરણ: તાપમાન vs સમય',xLabel:'સમય (મિનિટ)',yLabel:'તાપમાન (°C)',xMin:0,xMax:10,yMin:0,yMax:100,lines:[{pts:[[0,20],[10,90]]}],points:[{x:0,y:20,label:'A'},{x:10,y:90,label:'B'}]};
 const DIAG_EX_BAR={type:'bar',title:'ઉદાહરણ: વિદ્યાર્થીઓની સંખ્યા',xLabel:'વિષય',yLabel:'વિદ્યાર્થીઓ',yMin:0,yMax:50,bars:[{label:'ભૌતિક',value:40},{label:'રસાયણ',value:32},{label:'જીવ',value:45}]};
@@ -1485,7 +1491,7 @@ function renderDiagram(d){
  const W=560,H=360,L=56,R=28,T=30,B=46,PW=W-L-R,PH=H-T-B;
  const escA=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  let inner='';
- if(d.title)inner+=`<text x="${W/2}" y="15" text-anchor="middle" font-size="14" font-weight="700" fill="#111">${escA(d.title)}</text>`;
+ if(d.title)inner+=`<text x="${W/2}" y="15" text-anchor="middle" font-size="26" font-weight="700" fill="#111">${escA(d.title)}</text>`;
  inner+=`<line x1="${L}" y1="${T+PH}" x2="${W-R}" y2="${T+PH}" stroke="#111" stroke-width="1.6"/>`;
  inner+=`<line x1="${L}" y1="${T+PH}" x2="${L}" y2="${T}" stroke="#111" stroke-width="1.6"/>`;
  inner+=`<polygon points="${W-R},${T+PH} ${W-R-8},${T+PH-4} ${W-R-8},${T+PH+4}" fill="#111"/>`;
@@ -1497,27 +1503,29 @@ function renderDiagram(d){
   const yMin=d.yMin||0;
   const n=Math.max(1,bars.length),slot=PW/n,bw=Math.min(56,slot*0.55);
   const X=i=>L+slot*i+slot/2, Y=v=>T+PH-((v-yMin)/(yMax-yMin))*PH;
-  if(showTicks)[0,0.5,1].forEach(f=>{const v=yMin+(yMax-yMin)*f;inner+=`<line x1="${L-4}" y1="${Y(v)}" x2="${L}" y2="${Y(v)}" stroke="#111" stroke-width="1"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="#333">${escA(Math.round(v))}</text>`;});
+  if(showTicks)[0,0.5,1].forEach(f=>{const v=yMin+(yMax-yMin)*f;inner+=`<line x1="${L-4}" y1="${Y(v)}" x2="${L}" y2="${Y(v)}" stroke="#111" stroke-width="1"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" font-size="20" fill="#333">${escA(Math.round(v))}</text>`;});
   bars.forEach((b,i)=>{const v=+b.value||0,x=X(i)-bw/2,y=Y(v),h=Math.max(0,T+PH-y);
    inner+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${escA(b.color||'#2563eb')}" stroke="#111" stroke-width="1"/>`;
    inner+=`<text x="${X(i).toFixed(1)}" y="${(y-5).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#111">${escA(v)}</text>`;
    inner+=`<text x="${X(i).toFixed(1)}" y="${T+PH+18}" text-anchor="middle" font-size="12" fill="#111">${escA(b.label||'')}</text>`;});
-  if(d.xLabel)inner+=`<text x="${L+PW/2}" y="${H-6}" text-anchor="middle" font-size="13" font-weight="600" fill="#111">${escA(d.xLabel)}</text>`;
-  if(d.yLabel)inner+=`<text x="14" y="${T+PH/2}" text-anchor="middle" font-size="13" font-weight="600" fill="#111" transform="rotate(-90 14 ${T+PH/2})">${escA(d.yLabel)}</text>`;
+  if(d.xLabel)inner+=`<text x="${L+PW/2}" y="${H-6}" text-anchor="middle" font-size="30" font-weight="600" fill="#111">${escA(d.xLabel)}</text>`;
+  if(d.yLabel)inner+=`<text x="14" y="${T+PH/2}" text-anchor="middle" font-size="30" font-weight="600" fill="#111" transform="rotate(-90 14 ${T+PH/2})">${escA(d.yLabel)}</text>`;
   return `<div class="diag"><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:520px;height:auto;display:block;margin:6px auto" xmlns="http://www.w3.org/2000/svg" role="img">${inner}</svg></div>`;
  }
  const xMin=d.xMin||0,xMax=(d.xMax!=null?d.xMax:1),yMin=d.yMin||0,yMax=(d.yMax!=null?d.yMax:100);
  const X=x=>L+((x-xMin)/(xMax-xMin))*PW, Y=y=>T+PH-((y-yMin)/(yMax-yMin))*PH;
+ if(d.grid){[0.25,0.5,0.75].forEach(f=>{inner+=`<line x1="${(L+PW*f).toFixed(1)}" y1="${T}" x2="${(L+PW*f).toFixed(1)}" y2="${T+PH}" stroke="#e2e8f0" stroke-width="1"/>`;inner+=`<line x1="${L}" y1="${(T+PH*(1-f)).toFixed(1)}" x2="${L+PW}" y2="${(T+PH*(1-f)).toFixed(1)}" stroke="#e2e8f0" stroke-width="1"/>`;});}
  if(showTicks){
-  [0,0.5,1].forEach(f=>{const xv=xMin+(xMax-xMin)*f;inner+=`<line x1="${X(xv).toFixed(1)}" y1="${T+PH}" x2="${X(xv).toFixed(1)}" y2="${T+PH+4}" stroke="#111" stroke-width="1"/><text x="${X(xv).toFixed(1)}" y="${T+PH+18}" text-anchor="middle" font-size="11" fill="#333">${escA(+xv.toFixed(2))}</text>`;});
-  [0,0.5,1].forEach(f=>{const yv=yMin+(yMax-yMin)*f;inner+=`<line x1="${L-4}" y1="${Y(yv).toFixed(1)}" x2="${L}" y2="${Y(yv).toFixed(1)}" stroke="#111" stroke-width="1"/><text x="${L-8}" y="${(Y(yv)+4).toFixed(1)}" text-anchor="end" font-size="11" fill="#333">${escA(Math.round(yv))}</text>`;});
+  [0,0.5,1].forEach(f=>{const xv=xMin+(xMax-xMin)*f;inner+=`<line x1="${X(xv).toFixed(1)}" y1="${T+PH}" x2="${X(xv).toFixed(1)}" y2="${T+PH+4}" stroke="#111" stroke-width="1"/><text x="${X(xv).toFixed(1)}" y="${T+PH+18}" text-anchor="middle" font-size="20" fill="#333">${escA(+xv.toFixed(2))}</text>`;});
+  [0,0.5,1].forEach(f=>{const yv=yMin+(yMax-yMin)*f;inner+=`<line x1="${L-4}" y1="${Y(yv).toFixed(1)}" x2="${L}" y2="${Y(yv).toFixed(1)}" stroke="#111" stroke-width="1"/><text x="${L-8}" y="${(Y(yv)+4).toFixed(1)}" text-anchor="end" font-size="20" fill="#333">${escA(Math.round(yv))}</text>`;});
  }
- (d.vlines||[]).forEach(v=>{inner+=`<line x1="${X(v.x).toFixed(1)}" y1="${Y(v.from!=null?v.from:yMin).toFixed(1)}" x2="${X(v.x).toFixed(1)}" y2="${Y(v.to!=null?v.to:yMax).toFixed(1)}" stroke="#555" stroke-width="1.2"/>`;});
- (d.hlines||[]).forEach(v=>{inner+=`<line x1="${X(v.from!=null?v.from:xMin).toFixed(1)}" y1="${Y(v.y).toFixed(1)}" x2="${X(v.to!=null?v.to:xMax).toFixed(1)}" y2="${Y(v.y).toFixed(1)}" stroke="#555" stroke-width="1.2"/>`;});
+ (d.vlines||[]).forEach(v=>{inner+=`<line x1="${X(v.x).toFixed(1)}" y1="${Y(v.from!=null?v.from:yMin).toFixed(1)}" x2="${X(v.x).toFixed(1)}" y2="${Y(v.to!=null?v.to:yMax).toFixed(1)}" stroke="${escA(v.color||'#555')}" stroke-width="${v.width||1.2}"/>`;});
+ (d.hlines||[]).forEach(v=>{inner+=`<line x1="${X(v.from!=null?v.from:xMin).toFixed(1)}" y1="${Y(v.y).toFixed(1)}" x2="${X(v.to!=null?v.to:xMax).toFixed(1)}" y2="${Y(v.y).toFixed(1)}" stroke="${escA(v.color||'#555')}" stroke-width="${v.width||1.2}"/>`;});
  (d.lines||[]).forEach(ln=>{const pts=(ln.pts||[]).map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ');if(!pts)return;inner+=`<polyline points="${pts}" fill="none" stroke="${escA(ln.color||'#111')}" stroke-width="${ln.width||2}" ${ln.dashed?'stroke-dasharray="7 5"':''}/>`;});
- (d.points||[]).forEach(p=>{const x=X(p.x),y=Y(p.y);inner+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="#111"/>`;if(p.label!=null&&p.label!==''){const dx=p.dx!=null?p.dx:7,dy=p.dy!=null?p.dy:4,an=p.anchor||'start';inner+=`<text x="${(x+dx).toFixed(1)}" y="${(y+dy).toFixed(1)}" text-anchor="${an}" font-size="13" font-weight="700" fill="#111">${escA(p.label)}</text>`;}});
- if(d.xLabel)inner+=`<text x="${L+PW/2}" y="${H-6}" text-anchor="middle" font-size="13" font-weight="600" fill="#111">${escA(d.xLabel)}</text>`;
- if(d.yLabel)inner+=`<text x="14" y="${T+PH/2}" text-anchor="middle" font-size="13" font-weight="600" fill="#111" transform="rotate(-90 14 ${T+PH/2})">${escA(d.yLabel)}</text>`;
+ const ptSize=(d.points||[]).length<=8?32:(d.points||[]).length<=12?26:(d.points||[]).length<=16?22:18;
+ (d.points||[]).forEach(p=>{const x=X(p.x),y=Y(p.y);inner+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="${escA(p.color||'#111')}"/>`;if(p.label!=null&&p.label!==''){const dx=p.dx!=null?p.dx:7,dy=p.dy!=null?p.dy:4,an=p.anchor||'start';inner+=`<text x="${(x+dx).toFixed(1)}" y="${(y+dy).toFixed(1)}" text-anchor="${an}" font-size="${ptSize}" font-weight="700" fill="#111">${escA(p.label)}</text>`;}});
+ if(d.xLabel)inner+=`<text x="${L+PW/2}" y="${H-6}" text-anchor="middle" font-size="30" font-weight="600" fill="#111">${escA(d.xLabel)}</text>`;
+ if(d.yLabel)inner+=`<text x="14" y="${T+PH/2}" text-anchor="middle" font-size="30" font-weight="600" fill="#111" transform="rotate(-90 14 ${T+PH/2})">${escA(d.yLabel)}</text>`;
  return `<div class="diag"><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:520px;height:auto;display:block;margin:6px auto" xmlns="http://www.w3.org/2000/svg" role="img">${inner}</svg></div>`;
 }
 /* Editor helpers — Diagram JSON */
