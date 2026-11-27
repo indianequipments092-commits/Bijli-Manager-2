@@ -1481,7 +1481,7 @@ const VP_DIAGRAM={type:'line',ticks:false,grid:true,xLabel:'મોલઅંશ',
   {x:0.6,y:84,label:'R',dx:-8,dy:-6,anchor:'end',color:'#2563eb'},
   {x:0.6,y:60,label:'S',dx:-8,dy:-6,anchor:'end',color:'#dc2626'},
   {x:0.6,y:24,label:'T',dx:-8,dy:34,anchor:'end',color:'#059669'},
-  {x:0.6,y:0,label:'U',dx:2,dy:28,color:'#111'}
+  {x:0.6,y:0,label:'U',dx:2,dy:-12,color:'#111'}
  ]};
 const DIAG_EX_LINE={type:'line',title:'ઉદાહરણ: તાપમાન vs સમય',xLabel:'સમય (મિનિટ)',yLabel:'તાપમાન (°C)',xMin:0,xMax:10,yMin:0,yMax:100,lines:[{pts:[[0,20],[10,90]]}],points:[{x:0,y:20,label:'A'},{x:10,y:90,label:'B'}]};
 const DIAG_EX_BAR={type:'bar',title:'ઉદાહરણ: વિદ્યાર્થીઓની સંખ્યા',xLabel:'વિષય',yLabel:'વિદ્યાર્થીઓ',yMin:0,yMax:50,bars:[{label:'ભૌતિક',value:40},{label:'રસાયણ',value:32},{label:'જીવ',value:45}]};
@@ -1509,7 +1509,7 @@ function renderDiagram(d){
    inner+=`<text x="${X(i).toFixed(1)}" y="${(y-5).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#111">${escA(v)}</text>`;
    inner+=`<text x="${X(i).toFixed(1)}" y="${T+PH+18}" text-anchor="middle" font-size="12" fill="#111">${escA(b.label||'')}</text>`;});
   if(d.xLabel)inner+=`<text x="${L+PW/2}" y="${H-6}" text-anchor="middle" font-size="30" font-weight="600" fill="#111">${escA(d.xLabel)}</text>`;
-  if(d.yLabel)inner+=`<text x="14" y="${T+PH/2}" text-anchor="middle" font-size="30" font-weight="600" fill="#111" transform="rotate(-90 14 ${T+PH/2})">${escA(d.yLabel)}</text>`;
+  if(d.yLabel)inner+=`<text x="36" y="${T+PH/2}" text-anchor="middle" font-size="30" font-weight="600" fill="#111" transform="rotate(-90 36 ${T+PH/2})">${escA(d.yLabel)}</text>`;
   return `<div class="diag"><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:520px;height:auto;display:block;margin:6px auto" xmlns="http://www.w3.org/2000/svg" role="img">${inner}</svg></div>`;
  }
  const xMin=d.xMin||0,xMax=(d.xMax!=null?d.xMax:1),yMin=d.yMin||0,yMax=(d.yMax!=null?d.yMax:100);
@@ -1525,7 +1525,7 @@ function renderDiagram(d){
  const ptSize=(d.points||[]).length<=8?32:(d.points||[]).length<=12?26:(d.points||[]).length<=16?22:18;
  (d.points||[]).forEach(p=>{const x=X(p.x),y=Y(p.y);inner+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="${escA(p.color||'#111')}"/>`;if(p.label!=null&&p.label!==''){const dx=p.dx!=null?p.dx:7,dy=p.dy!=null?p.dy:4,an=p.anchor||'start';inner+=`<text x="${(x+dx).toFixed(1)}" y="${(y+dy).toFixed(1)}" text-anchor="${an}" font-size="${ptSize}" font-weight="700" fill="#111">${escA(p.label)}</text>`;}});
  if(d.xLabel)inner+=`<text x="${L+PW/2}" y="${H-6}" text-anchor="middle" font-size="30" font-weight="600" fill="#111">${escA(d.xLabel)}</text>`;
- if(d.yLabel)inner+=`<text x="14" y="${T+PH/2}" text-anchor="middle" font-size="30" font-weight="600" fill="#111" transform="rotate(-90 14 ${T+PH/2})">${escA(d.yLabel)}</text>`;
+ if(d.yLabel)inner+=`<text x="36" y="${T+PH/2}" text-anchor="middle" font-size="30" font-weight="600" fill="#111" transform="rotate(-90 36 ${T+PH/2})">${escA(d.yLabel)}</text>`;
  return `<div class="diag"><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:520px;height:auto;display:block;margin:6px auto" xmlns="http://www.w3.org/2000/svg" role="img">${inner}</svg></div>`;
 }
 /* Editor helpers — Diagram JSON */
