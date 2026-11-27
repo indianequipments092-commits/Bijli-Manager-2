@@ -1384,6 +1384,7 @@ function fmtMath(s){if(!s)return s;
  return s.split(/(<[^>]+>)/g).map(function(part){if(part.charAt(0)==='<')return part;
   var t=part;
   t=t.replace(/(\S)\^(-?\d+|[a-zA-Z])/g,'$1<sup>$2</sup>');
+  t=t.replace(/([A-Za-z°\)\]])_([A-Za-z0-9]+)/g,'$1<sub>$2</sub>');
   t=t.replace(/\(([^()]{1,40})\)\s*\/\s*\(([^()]{1,40})\)/g,'<span class="frac"><span class="fnum">$1</span><span class="fden">$2</span></span>');
   t=t.replace(/((?:H|He|Li|Be|B|C|N|O|F|Ne|Na|Mg|Al|Si|P|S|Cl|Ar|K|Ca|Fe|Cu|Zn|Br|I|Ba|Mn|Cr|Ni|Co|Pb|Sn|Ag|Au|Hg|Pt|M)(?:[a-z]?))(\d+)/g,function(m,el,d){return el+'<sub>'+d+'</sub>';});
   return t;}).join('');}
