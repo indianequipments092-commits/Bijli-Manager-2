@@ -405,6 +405,7 @@ body.cbt-dark.cbt-exam-mode .btn.outline:disabled{opacity:.45}
 .actionbar .btn{justify-content:center}.actionbar .btn.primary{background:linear-gradient(135deg,#2563eb,#1d4ed8);box-shadow:0 6px 16px rgba(37,99,235,.35)}
 .livepaper{padding:18px!important;box-shadow:none!important;border:1px solid var(--line)!important;border-radius:12px;max-height:60vh;overflow:auto;font-size:14px}
 .livepaper img{max-width:100%;height:auto}
+.paper .q img{max-width:100%;height:auto}
 .tipcard{background:linear-gradient(135deg,#fffbeb,#fff)}
 @media(max-width:1100px){.addgrid{grid-template-columns:minmax(0,1fr)}.addside{position:static;order:2}.livepaper{max-height:none}}
 @media(max-width:640px){
@@ -541,6 +542,11 @@ const NAV=[
 let db=null, state={view:'dashboard',chapters:[],mcqs:[],collections:[],presets:[],history:[],settings:{},editingId:null,dirty:false,expSel:new Set(),expFilters:{stds:['std11'],subjects:['physics'],chapters:[],difficulty:'',exam:'',year:'',status:'published',q:'',qtype:'',source:'',topic:'',tag:'',chQ:''},expOrder:'chapter',keepChSep:false,allPage:1,allSel:new Set(),allFilters:{std:'',subject:'',chapter:'',difficulty:'',exam:'',year:'',status:'',q:'',sort:'recent'},pdfMode:'questions-only',pdfPreset:null,cbt:null,cbtPhase:'setup',cbtResults:[]};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* DPP import: sawal/option ka text escape karo, lekin <img> tag (graph photo) ko as-is rakho.
+   Warna <img src="data:..."> text ban ke paper me base64 dump kar deta hai (Q70 bug, 27 Nov 2026). */
+function escKeepImg(s){return String(s||'').split(/(<img\b[^>]*>)/gi).map(function(pt){return /^<img\b/i.test(pt)?pt:esc(pt);}).join('');}
+/* Escaped <img> tag (&lt;img ... &gt;) ko wapas real <img> tag banao — sirf img tag, baaki escaped text chhedo nahi. */
+function unescapeImgTags(h){return String(h||'').replace(/&lt;img\b[\s\S]*?&gt;/gi,function(tag){return tag.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&');});}
 const uid=()=> 'id-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);
 const nowISO=()=>new Date().toISOString();
 const fmtDate=d=>d?new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'—';
@@ -575,7 +581,7 @@ async function dbAll(store){if(useFallback||!db){return fbRead(store);}
  return new Promise((res,rej)=>{try{const t=db.transaction(store,'readonly');const q=t.objectStore(store).getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error||new Error('Read failed'));}catch(e){rej(e);}});}
 async function dbGet(store,id){if(useFallback||!db){return fbRead(store).find(x=>x.id===id);}
  return new Promise((res,rej)=>{try{const t=db.transaction(store,'readonly');const q=t.objectStore(store).get(id);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error||new Error('Read failed'));}catch(e){rej(e);}});}
-async function loadAll(){state.chapters=await dbAll('chapters');state.mcqs=await dbAll('mcqs');for(const _m of state.mcqs){if(!_m.dpp&&Array.isArray(_m.tags)){const _t=_m.tags.find(x=>String(x).indexOf('DPP-')===0);if(_t){const _n=+String(_t).slice(4);if(_n>0){_m.dpp=_n;try{await dbPut('mcqs',_m);}catch(e){}}}}/* Q48/Q116 fix 24 Nov 2026 (ChatGPT verification): DPP-4 sig-figs Q answer C->B; DPP-8 '(80 ગ્રામ)'->'(60 ગ્રામ)' — idempotent, runs in loadAll like DPP backfill */if(_m.dpp===4&&Array.isArray(_m.correctAnswers)&&_m.correctAnswers[0]==='C'&&String(_m.questionHtml||'').indexOf('29.2')>=0&&String(_m.questionHtml||'').indexOf('1.79')>=0){_m.correctAnswers=['B'];try{await dbPut('mcqs',_m);}catch(e){}}if(_m.dpp===8&&String(_m.questionHtml||'').indexOf('(80 ગ્રામ)')>=0){_m.questionHtml=String(_m.questionHtml).split('(80 ગ્રામ)').join('(60 ગ્રામ)');try{await dbPut('mcqs',_m);}catch(e){}}/* Diagram: Solutions DPP-5 Q10 (vapour pressure graph) — attach once, idempotent */if(_m.dpp===5&&!_m.diagram&&String(_m.questionHtml||'').indexOf('બાજુમાં દર્શાવેલા આલેખ')>=0){_m.diagram=VP_DIAGRAM;try{await dbPut('mcqs',_m);}catch(e){}}}state.collections=await dbAll('collections');state.presets=await dbAll('pdfPresets');state.history=await dbAll('exportHistory');state.cbtResults=await cbtLoadResults();const s=await dbAll('appSettings');state.settings={...defaultSettings(),...((s[0]&&s[0].value)||{})};state.chapters.sort((a,b)=>a.standardId.localeCompare(b.standardId)||a.subjectId.localeCompare(b.subjectId)||(a.number-b.number));}
+async function loadAll(){state.chapters=await dbAll('chapters');state.mcqs=await dbAll('mcqs');for(const _m of state.mcqs){if(!_m.dpp&&Array.isArray(_m.tags)){const _t=_m.tags.find(x=>String(x).indexOf('DPP-')===0);if(_t){const _n=+String(_t).slice(4);if(_n>0){_m.dpp=_n;try{await dbPut('mcqs',_m);}catch(e){}}}}/* Q48/Q116 fix 24 Nov 2026 (ChatGPT verification): DPP-4 sig-figs Q answer C->B; DPP-8 '(80 ગ્રામ)'->'(60 ગ્રામ)' — idempotent, runs in loadAll like DPP backfill */if(_m.dpp===4&&Array.isArray(_m.correctAnswers)&&_m.correctAnswers[0]==='C'&&String(_m.questionHtml||'').indexOf('29.2')>=0&&String(_m.questionHtml||'').indexOf('1.79')>=0){_m.correctAnswers=['B'];try{await dbPut('mcqs',_m);}catch(e){}}if(_m.dpp===8&&String(_m.questionHtml||'').indexOf('(80 ગ્રામ)')>=0){_m.questionHtml=String(_m.questionHtml).split('(80 ગ્રામ)').join('(60 ગ્રામ)');try{await dbPut('mcqs',_m);}catch(e){}}/* Diagram: Solutions DPP-5 Q10 (vapour pressure graph) — attach once, idempotent */if(_m.dpp===5&&!_m.diagram&&String(_m.questionHtml||'').indexOf('બાજુમાં દર્શાવેલા આલેખ')>=0&&String(_m.questionHtml||'').indexOf('<img')<0&&String(_m.questionHtml||'').indexOf('&lt;img')<0){_m.diagram=VP_DIAGRAM;try{await dbPut('mcqs',_m);}catch(e){}}/* Q70 img fix 27 Nov 2026: DPP import ne <img> ko esc() se &lt;img ... &gt; bana diya tha — paper me base64 text dump hota tha. Sirf <img> tag ko wapas real tag banao; img hi graph hai isliye SVG diagram hata do (warna graph do baar dikhega). Idempotent. */if(String(_m.questionHtml||'').indexOf('&lt;img')>=0){const _f=unescapeImgTags(_m.questionHtml);if(_f!==_m.questionHtml){_m.questionHtml=_f;if(_m.diagram)_m.diagram=null;try{await dbPut('mcqs',_m);}catch(e){}}}if(Array.isArray(_m.options))for(const _o of _m.options){if(String(_o.html||'').indexOf('&lt;img')>=0){const _f=unescapeImgTags(_o.html);if(_f!==_o.html){_o.html=_f;try{await dbPut('mcqs',_m);}catch(e){}}}}}state.collections=await dbAll('collections');state.presets=await dbAll('pdfPresets');state.history=await dbAll('exportHistory');state.cbtResults=await cbtLoadResults();const s=await dbAll('appSettings');state.settings={...defaultSettings(),...((s[0]&&s[0].value)||{})};state.chapters.sort((a,b)=>a.standardId.localeCompare(b.standardId)||a.subjectId.localeCompare(b.subjectId)||(a.number-b.number));}
 function defaultSettings(){return {id:'main',brand:'PCB MCQ STUDIO',institute:'',preparedBy:'',academicYear:'2026–27',language:'Gujarati',autosave:true,perPage:20,defaultDifficulty:'medium',cover:true,header:'Gujarati Medium  •  Std 11–12  •  NEET / Board / GUJCET',footer:'',watermark:'',border:false,qSize:14,optSize:13,lineSpacing:1.2,margins:28,optLayout:'two',answerMode:'questions-key',pdfMode:'questions-only',pdfQuestions:true,pdfKey:true,pdfOmr:false,pdfSol:false,showPageNo:true,pdfTheme:'style8',instructions:true,paperTitle:'',paperExam:'',paperDate:'',paperTime:'',paperMarks:'',paperBlanks:true,textFormat:1};}
 function applyPremiumPdf(){Object.assign(state.settings,{textFormat:1,qSize:14,optSize:13,lineSpacing:1.2,margins:28,optLayout:'two',border:false,cover:true,instructions:true,pdfTheme:'style8',header:'Gujarati Medium  •  Std 11–12  •  NEET / Board / GUJCET',footer:''});saveSettings().then(()=>{toast('✨ Style 8 Letterhead preset lag gaya ✓ — 2-column, lagbhag 30 questions/page');if(state.view==='pdfsettings'||state.view==='pdf')renderView();});}
 /* ---------- 15 TEXT SIZE FORMATS — har format ka apna size (sawal / option / tag / spacing / margin) ---------- */
@@ -2713,19 +2719,19 @@ function normalizeDppMcq(m,ctx){
   if(type==='match'){
     const la=Array.isArray(m.listA)?m.listA:[],lb=Array.isArray(m.listB)?m.listB:[];
     if(!la.length||!lb.length)return{why:'match me listA aur listB dono chahiye'};
-    const rows=la.map((a,i)=>{const b=lb[i]||'';return `<tr><td>${i+1}. ${esc(dppOptText(a))}</td><td>${String.fromCharCode(65+i)}. ${esc(dppOptText(b))}</td></tr>`;}).join('');
-    qHtml=(qText?`<p>${esc(qText)}</p>`:'')+`<table class="matchtbl"><tr><th>વિભાગ-A</th><th>વિભાગ-B</th></tr>${rows}</table>`;
+    const rows=la.map((a,i)=>{const b=lb[i]||'';return `<tr><td>${i+1}. ${escKeepImg(dppOptText(a))}</td><td>${String.fromCharCode(65+i)}. ${escKeepImg(dppOptText(b))}</td></tr>`;}).join('');
+    qHtml=(qText?`<p>${escKeepImg(qText)}</p>`:'')+`<table class="matchtbl"><tr><th>વિભાગ-A</th><th>વિભાગ-B</th></tr>${rows}</table>`;
   }else if(type==='tft'){
     const st=Array.isArray(m.statements)?m.statements:[];
     if(!st.length&&!qText)return{why:'sawal ya statements khali hai'};
-    qHtml=(qText?`<p>${esc(qText)}</p>`:'')+st.map(s=>`<p>${esc(dppOptText(s))}</p>`).join('');
+    qHtml=(qText?`<p>${escKeepImg(qText)}</p>`:'')+st.map(s=>`<p>${escKeepImg(dppOptText(s))}</p>`).join('');
   }else{
     if(!qText)return{why:'sawal khali hai'};
-    qHtml=`<p>${esc(qText)}</p>`;
+    qHtml=`<p>${escKeepImg(qText)}</p>`;
   }
   const letter=dppAnswerLetter(m);
   if(!letter||'ABCDEFGH'.indexOf(letter)<0||'ABCDEFGH'.indexOf(letter)>=optsRaw.length)return{why:'sahi answer (1-4 ya A-D) nahi mila'};
-  const options=optsRaw.map((t,i)=>({id:String.fromCharCode(65+i),html:`<p>${esc(dppOptText(t))}</p>`}));
+  const options=optsRaw.map((t,i)=>({id:String.fromCharCode(65+i),html:`<p>${escKeepImg(dppOptText(t))}</p>`}));
   const examRaw=m.exam||ctx.exam||[];
   const exam=Array.isArray(examRaw)?examRaw:[String(examRaw)];
   const dppNo=m.dpp||ctx.dppNo||'';
