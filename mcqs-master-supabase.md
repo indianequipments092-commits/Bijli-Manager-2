@@ -166,9 +166,23 @@ where tablename = 'mcqs_data';
 
 ## 4. App kaise use karegi (flow)
 
-Ye samajh lo taaki pata rahe phone pe kya hoga:
+**FULL AUTO SYNC — kuch bhi dabane ki zaroorat nahi (default ON hai):**
+- **App khulte hi** cloud check hota hai: agar cloud pe naya data hai aur is phone pe
+  koi unsaved badlav nahi hai, to **apne aap load** ho jata hai (bina pooche).
+- **Badlav karte hi** (sawal add/edit/delete karne ke ~5 sec baad) **apne aap Save**
+  ho jata hai. App band/chhupa karte time bhi Save ho jata hai.
+- **Wapas aate hi** (aur har 5 min) cloud dobara check hota hai — dusre phone ka
+  badlav apne aap aa jata hai.
+- **Edit karte time ya CBT exam chalte time** auto-load ruk jata hai (tumhara
+  kaam bigde na) — edit/exam khatam hote hi aa jayega.
+- **Sirf ek case me poochhega (conflict):** agar dono phone pe ek saath alag-alag
+  badlav ho gaya ho, to app batayega — **Load** (cloud wala lo) ya **Overwrite**
+  (phone wala cloud pe daalo) chuno. Bina tumhare bole kuch overwrite nahi hota.
+- **Manual buttons bhi hain** (Backup & Restore > Cloud Sync): "Abhi save karo",
+  "Abhi load karo", "Overwrite". Aur Auto sync ka checkbox band bhi kar sakte ho
+  (band karne par sync ruk jayega).
 
-**Save (⬆ Cloud pe save karo) — MCQs Master > Backup & Restore > Cloud Sync:**
+**Save kaise hota hai (andar ki baat):**
 1. App apne IndexedDB se **poora snapshot** banati hai:
    `standards, subjects, chapters, mcqs, collections, collectionItems,
    pdfPresets, exportHistory, appSettings, attachments, migrationMetadata, cbtResults`
@@ -180,18 +194,17 @@ Ye samajh lo taaki pata rahe phone pe kya hoga:
    app **ruk jati hai** aur poochhti hai: **Load karo ya Overwrite karo**.
    Bina tumhare bole kuch overwrite nahi hota.
 
-**Load (⬇ Cloud se load karo):**
+**Manual Load (⬇ Abhi load karo) dabane par:**
 1. Pehle phone ke **abhi wale data ki safety backup** banti hai
-   (jaise Restore se pehle banti hai).
+   (jaise Restore se pehle banti hai — file download hoti hai).
 2. Phir cloud wala data phone me aa jata hai aur app refresh ho jati hai.
-
-**Auto-sync (ON karne par):**
-- App band karte time (ya chhupate time) agar badlav hua ho to apne aap Save ho jata hai.
-- Manual Save/Load hamesha rahega — Auto-sync band bhi kar sakte ho.
+   (Auto-load me safety backup download nahi hoti, kyunki auto-load tabhi hota hai
+   jab is phone pe koi unsaved badlav nahi hai — kuch khone ka risk nahi.)
 
 **Dusre phone pe:**
 1. Dusre phone pe Bijli Manager kholo, **wahi Sync Key** se login karo.
-2. More > **MCQs Master** kholo > Backup & Restore > Cloud Sync > **Load** dabao.
+2. More > **MCQs Master** kholo — **kuch dabane ki zaroorat nahi**, naya data
+   apne aap aa jayega (app khulte hi).
 3. Poora MCQ data (sawal, chapters, CBT results — sab) aa jayega.
 
 ---
@@ -234,8 +247,8 @@ Ye samajh lo taaki pata rahe phone pe kya hoga:
 - [ ] `mcqs_save` RPC dikha (Section 3)
 - [ ] `rowsecurity = true` dikha
 - [ ] Bijli Manager me `index.html` + `mcqs-master.html` dono saath me rakhe
-- [ ] Phone pe: More > MCQs Master khula, Backup & Restore > Cloud Sync > Save dabaya — "Cloud me save ho gaya ✓" dikha
-- [ ] Dusre phone pe: wahi Sync Key, MCQs Master > Load — data aa gaya
+- [ ] Phone pe: More > MCQs Master khula — kuch dabaye bina "Synced ✓" ya "Cloud me save ho gaya ✓" dikha (auto)
+- [ ] Dusre phone pe: wahi Sync Key, MCQs Master khula — data apne aap aa gaya (bina Load dabaye)
 
 ---
 

@@ -103,9 +103,9 @@ th{background:#f8fafc;font-size:12px;color:#475569;text-transform:uppercase;lett
 .paper .matchtbl{width:100%;border-collapse:collapse;font-size:.92em;margin:2px 0 4px}
 .paper .matchtbl th,.paper .matchtbl td{border:1px solid #cbd5e1;padding:2px 6px;text-align:left;vertical-align:top}
 .paper .matchtbl th{background:#eef2ff;color:#1e40af}
-.paper .frac{display:inline-block;vertical-align:middle;text-align:center;margin:0 2px}
-.paper .frac .fnum{display:block;border-bottom:1.5px solid #111;padding:0 4px;line-height:1.15}
-.paper .frac .fden{display:block;padding:0 4px;line-height:1.15}
+.paper .frac{display:inline-block;vertical-align:middle;text-align:center;margin:0 2px;white-space:nowrap}
+.paper .frac .fnum{display:block;border-bottom:1.5px solid #111;padding:0 4px;line-height:1.15;white-space:nowrap}
+.paper .frac .fden{display:block;padding:0 4px;line-height:1.15;white-space:nowrap}
 .paper .lh{text-align:center;border-bottom:2.5px solid #1e40af;padding-bottom:8px;margin-bottom:10px}
 .paper .lh .name{font-size:23px;font-weight:800;color:#1e40af;letter-spacing:.5px;line-height:1.2}
 .paper .lh .addr{font-size:10.5px;color:#555;margin-top:2px}
@@ -339,9 +339,9 @@ body.cbt-dark.cbt-exam-mode .modal-box,body.cbt-dark.cbt-exam-mode #modalBox{bac
 .cbt-qcard table{width:100%;border-collapse:collapse;margin:8px 0;font-size:.9em}
 .cbt-qcard th,.cbt-qcard td{border:1px solid #cbd5e1;padding:6px 10px;text-align:left;vertical-align:top;text-transform:none;letter-spacing:0;font-size:inherit}
 .cbt-qcard th{background:#eef2ff;color:#1e40af}
-.cbt-qcard .frac{display:inline-block;vertical-align:middle;text-align:center;margin:0 2px}
-.cbt-qcard .frac .fnum{display:block;border-bottom:1.5px solid currentColor;padding:0 4px;line-height:1.15}
-.cbt-qcard .frac .fden{display:block;padding:0 4px;line-height:1.15}
+.cbt-qcard .frac{display:inline-block;vertical-align:middle;text-align:center;margin:0 2px;white-space:nowrap}
+.cbt-qcard .frac .fnum{display:block;border-bottom:1.5px solid currentColor;padding:0 4px;line-height:1.15;white-space:nowrap}
+.cbt-qcard .frac .fden{display:block;padding:0 4px;line-height:1.15;white-space:nowrap}
 .cbt-qcard img{max-width:100%;height:auto}
 body.cbt-dark.cbt-exam-mode .cbt-qtext *,body.cbt-dark.cbt-exam-mode .cbt-opt>span:last-child *{color:inherit!important;background:transparent!important;background-color:transparent!important}
 body.cbt-dark.cbt-exam-mode .cbt-qcard table{background:#0f1a30!important;color:#e2e8f0!important}
@@ -575,7 +575,7 @@ async function dbAll(store){if(useFallback||!db){return fbRead(store);}
  return new Promise((res,rej)=>{try{const t=db.transaction(store,'readonly');const q=t.objectStore(store).getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error||new Error('Read failed'));}catch(e){rej(e);}});}
 async function dbGet(store,id){if(useFallback||!db){return fbRead(store).find(x=>x.id===id);}
  return new Promise((res,rej)=>{try{const t=db.transaction(store,'readonly');const q=t.objectStore(store).get(id);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error||new Error('Read failed'));}catch(e){rej(e);}});}
-async function loadAll(){state.chapters=await dbAll('chapters');state.mcqs=await dbAll('mcqs');for(const _m of state.mcqs){if(!_m.dpp&&Array.isArray(_m.tags)){const _t=_m.tags.find(x=>String(x).indexOf('DPP-')===0);if(_t){const _n=+String(_t).slice(4);if(_n>0){_m.dpp=_n;try{await dbPut('mcqs',_m);}catch(e){}}}}/* Q48/Q116 fix 24 Nov 2026 (ChatGPT verification): DPP-4 sig-figs Q answer C->B; DPP-8 '(80 ગ્રામ)'->'(60 ગ્રામ)' — idempotent, runs in loadAll like DPP backfill */if(_m.dpp===4&&Array.isArray(_m.correctAnswers)&&_m.correctAnswers[0]==='C'&&String(_m.questionHtml||'').indexOf('29.2')>=0&&String(_m.questionHtml||'').indexOf('1.79')>=0){_m.correctAnswers=['B'];try{await dbPut('mcqs',_m);}catch(e){}}if(_m.dpp===8&&String(_m.questionHtml||'').indexOf('(80 ગ્રામ)')>=0){_m.questionHtml=String(_m.questionHtml).split('(80 ગ્રામ)').join('(60 ગ્રામ)');try{await dbPut('mcqs',_m);}catch(e){}}}state.collections=await dbAll('collections');state.presets=await dbAll('pdfPresets');state.history=await dbAll('exportHistory');state.cbtResults=await cbtLoadResults();const s=await dbAll('appSettings');state.settings={...defaultSettings(),...((s[0]&&s[0].value)||{})};state.chapters.sort((a,b)=>a.standardId.localeCompare(b.standardId)||a.subjectId.localeCompare(b.subjectId)||(a.number-b.number));}
+async function loadAll(){state.chapters=await dbAll('chapters');state.mcqs=await dbAll('mcqs');for(const _m of state.mcqs){if(!_m.dpp&&Array.isArray(_m.tags)){const _t=_m.tags.find(x=>String(x).indexOf('DPP-')===0);if(_t){const _n=+String(_t).slice(4);if(_n>0){_m.dpp=_n;try{await dbPut('mcqs',_m);}catch(e){}}}}/* Q48/Q116 fix 24 Nov 2026 (ChatGPT verification): DPP-4 sig-figs Q answer C->B; DPP-8 '(80 ગ્રામ)'->'(60 ગ્રામ)' — idempotent, runs in loadAll like DPP backfill */if(_m.dpp===4&&Array.isArray(_m.correctAnswers)&&_m.correctAnswers[0]==='C'&&String(_m.questionHtml||'').indexOf('29.2')>=0&&String(_m.questionHtml||'').indexOf('1.79')>=0){_m.correctAnswers=['B'];try{await dbPut('mcqs',_m);}catch(e){}}if(_m.dpp===8&&String(_m.questionHtml||'').indexOf('(80 ગ્રામ)')>=0){_m.questionHtml=String(_m.questionHtml).split('(80 ગ્રામ)').join('(60 ગ્રામ)');try{await dbPut('mcqs',_m);}catch(e){}}/* Diagram: Solutions DPP-5 Q10 (vapour pressure graph) — attach once, idempotent */if(_m.dpp===5&&!_m.diagram&&String(_m.questionHtml||'').indexOf('બાજુમાં દર્શાવેલા આલેખ')>=0){_m.diagram=VP_DIAGRAM;try{await dbPut('mcqs',_m);}catch(e){}}}state.collections=await dbAll('collections');state.presets=await dbAll('pdfPresets');state.history=await dbAll('exportHistory');state.cbtResults=await cbtLoadResults();const s=await dbAll('appSettings');state.settings={...defaultSettings(),...((s[0]&&s[0].value)||{})};state.chapters.sort((a,b)=>a.standardId.localeCompare(b.standardId)||a.subjectId.localeCompare(b.subjectId)||(a.number-b.number));}
 function defaultSettings(){return {id:'main',brand:'PCB MCQ STUDIO',institute:'',preparedBy:'',academicYear:'2026–27',language:'Gujarati',autosave:true,perPage:20,defaultDifficulty:'medium',cover:true,header:'Gujarati Medium  •  Std 11–12  •  NEET / Board / GUJCET',footer:'',watermark:'',border:false,qSize:14,optSize:13,lineSpacing:1.2,margins:28,optLayout:'two',answerMode:'questions-key',pdfMode:'questions-only',pdfQuestions:true,pdfKey:true,pdfOmr:false,pdfSol:false,showPageNo:true,pdfTheme:'style8',instructions:true,paperTitle:'',paperExam:'',paperDate:'',paperTime:'',paperMarks:'',paperBlanks:true,textFormat:1};}
 function applyPremiumPdf(){Object.assign(state.settings,{textFormat:1,qSize:14,optSize:13,lineSpacing:1.2,margins:28,optLayout:'two',border:false,cover:true,instructions:true,pdfTheme:'style8',header:'Gujarati Medium  •  Std 11–12  •  NEET / Board / GUJCET',footer:''});saveSettings().then(()=>{toast('✨ Style 8 Letterhead preset lag gaya ✓ — 2-column, lagbhag 30 questions/page');if(state.view==='pdfsettings'||state.view==='pdf')renderView();});}
 /* ---------- 15 TEXT SIZE FORMATS — har format ka apna size (sawal / option / tag / spacing / margin) ---------- */
@@ -866,6 +866,19 @@ function viewAdd(c,editId){const m=editId?state.mcqs.find(x=>x.id===editId):null
    <div class="editor"><div class="editable" id="fExpl" contenteditable="true" data-ph="Sahi jawab kyun hai — short explanation…">${m?.explanation||''}</div></div>
    <label style="margin-top:18px">AI Solution <span class="muted" style="font-weight:500">(optional — step-by-step, Gujarati)</span></label>
    <div class="editor"><div class="editable" id="fSol" contenteditable="true" data-ph="AI Solution — short steps me samjhao…">${m?.solution||''}</div></div>
+   <label style="margin-top:18px">📊 Diagram (Graph / Chart) <span class="muted" style="font-weight:500">(optional — sawal me graph dikhana ho)</span></label>
+   <div class="card" style="margin-top:6px">
+    <div class="row" style="flex-wrap:wrap">
+     <div><label>Type</label><select id="fDType" onchange="diagTypeChange()"><option value="">None</option><option value="line">Line Graph</option><option value="bar">Bar Chart</option></select></div>
+     <button type="button" class="btn outline small" onclick="diagLoadExample('vp')">Example: Vapour Pressure Graph</button>
+     <button type="button" class="btn outline small" onclick="diagLoadExample('line')">Example: Line Graph</button>
+     <button type="button" class="btn outline small" onclick="diagLoadExample('bar')">Example: Bar Chart</button>
+     <button type="button" class="btn outline small" onclick="diagClear()">Clear</button>
+    </div>
+    <div style="margin-top:8px"><label>Diagram JSON</label><textarea id="fDiagram" rows="7" style="width:100%;font-family:monospace;font-size:12px" placeholder='{"type":"line", ...}' oninput="diagPreview()"></textarea></div>
+    <div id="fDiagErr" class="small" style="color:#b91c1c"></div>
+    <div id="fDiagPrev" style="margin-top:8px"></div>
+   </div>
   </div>
 
   <div class="acard"><div class="ahead"><span class="anum">4</span><div><h3>Details</h3><p>Source, exam, year, topic aur tags</p></div></div>
@@ -898,6 +911,7 @@ function viewAdd(c,editId){const m=editId?state.mcqs.find(x=>x.id===editId):null
  </aside>
  </div>`;
  if(m){$('#fSrc').value=m.source||'Self-created';$('#fExam').value=(m.exam&&m.exam[0])||'';$('#fYear').value=m.year||'';$('#fDpp').value=m.dpp||'';}
+ if(m&&m.diagram){const _dt=$('#fDType');if(_dt)_dt.value=m.diagram.type||'';const _dg=$('#fDiagram');if(_dg)_dg.value=JSON.stringify(m.diagram,null,1);diagPreview();}
  onStdChange(true); if(m){const chSel=$('#fCh'); if(chSel) chSel.value=m.chapterId;} onTypeChange(); renderOptions(m); refreshPreview();
  if(window._autosaveTimer)clearInterval(window._autosaveTimer);window._autosaveTimer=setInterval(()=>{if(state.view==='add'&&state.settings.autosave&&state.dirty){try{localStorage.setItem('pcb_autosave',JSON.stringify({q:$('#fQ')?.innerHTML||'',at:nowISO()}));}catch(e){}}},20000);
  setTimeout(()=>{const q=$('#fQ');if(q)q.addEventListener('input',refreshPreview);},50);}
@@ -933,8 +947,8 @@ function dupCheck(){const qEl=$('#fQ');const q=stripHtml(qEl?.innerHTML||'').toL
    if(e.includes(q.slice(0,25))||q.includes(e.slice(0,25)))return true;
    const ew=norm(e);if(!ew.length||!qw.size)return false;const hit=ew.filter(w=>qw.has(w)).length;return hit/Math.max(ew.length,qw.size)>=0.5;});
  box.innerHTML=sim?`<div class="notice" style="margin-top:10px">⚠️ <b>Possible duplicate!</b> Milta-julta sawal pehle se hai: Q${sim.questionNumber} — ${stdName(sim.standardId)} • ${subjName(sim.subjectId)} • ${esc(chapName(sim.chapterId))}. Dono ko review karo, auto-delete nahi hoga.</div>`:'';}
-function refreshPreview(){const p=$('#livePrev');if(!p)return;const q=$('#fQ')?.innerHTML||'<p class="muted">Question preview yahan dikhega…</p>';const opts=readOptions();
- p.innerHTML=`<div class="q"><div class="qtext"><b>Q${$('#fNo')?.value||1}.</b> ${fmtMath(q)}</div><div class="opts">${opts.map(o=>`<div class="opt"><b>(${o.id})</b> ${fmtMath(o.html)||'<span class="muted">—</span>'}</div>`).join('')}</div><div class="small muted" style="margin-top:8px">Correct: ${readCorrect().join(', ')||'—'} • ${$('#fDiff')?.value||''} • ${$('#fType')?.selectedOptions?.[0]?.text||''}</div></div>`;
+function refreshPreview(){const p=$('#livePrev');if(!p)return;const q=$('#fQ')?.innerHTML||'<p class="muted">Question preview yahan dikhega…</p>';const opts=readOptions();const _dg=diagramFromForm();const _dgHtml=_dg?renderDiagram(_dg):'';
+ p.innerHTML=`<div class="q"><div class="qtext"><b>Q${$('#fNo')?.value||1}.</b> ${fmtMath(q)}</div>${_dgHtml}<div class="opts">${opts.map(o=>`<div class="opt"><b>(${o.id})</b> ${fmtMath(o.html)||'<span class="muted">—</span>'}</div>`).join('')}</div><div class="small muted" style="margin-top:8px">Correct: ${readCorrect().join(', ')||'—'} • ${$('#fDiff')?.value||''} • ${$('#fType')?.selectedOptions?.[0]?.text||''}</div></div>`;
  const _sol=$('#fSol')?.innerHTML||'';if(stripHtml(_sol))p.innerHTML+=`<div class="card" style="margin-top:10px"><b>💡 AI Solution — preview</b><div style="margin-top:6px;line-height:1.55">${solStepsHtml(_sol)}</div></div>`;
  try{if(window.katex)$$('#livePrev [data-katex]').forEach(el=>{try{katex.render(el.dataset.katex,el);}catch(e){}});}catch(e){}}
 async function saveMCQ(status,addNext,preview){try{const ch=$('#fCh').value;if(!ch){const qb=$('#quickChBox');if(qb)qb.style.display='block';const qn=$('#quickChName');if(qn)qn.focus();return toast('⚠️ Pehle chapter banao — neeche wale box me chapter ka naam likh ke "+ Chapter banao" dabao, phir Save karo');}
@@ -945,7 +959,7 @@ async function saveMCQ(status,addNext,preview){try{const ch=$('#fCh').value;if(!
  if(type==='multiple-correct'&&corr.length<2)return toast('Multiple-correct me kam se kam 2 sahi answers chahiye');
  let no=+$('#fNo').value||1;const std0=$('#fStd').value,sub0=$('#fSub').value;let bumped=false;
  if(state.mcqs.some(m=>m.standardId===std0&&m.subjectId===sub0&&m.questionNumber===no&&m.id!==state.editingId)){no=nextQNo(std0,sub0);bumped=true;}
- const rec={id:state.editingId||uid(),standardId:$('#fStd').value,subjectId:$('#fSub').value,chapterId:ch,questionNumber:no,questionType:type,questionHtml:q,options:opts,correctAnswers:corr,explanation:$('#fExpl').innerHTML,solution:$('#fSol').innerHTML,difficulty:$('#fDiff').value,source:$('#fSrc').value,exam:$('#fExam').value?[$('#fExam').value]:[],dpp:+$('#fDpp').value||'',year:+$('#fYear').value||null,topic:$('#fTopic').value.trim(),tags:$('#fTags').value.split(',').map(s=>s.trim()).filter(Boolean),status,createdAt:state.editingId?(state.mcqs.find(m=>m.id===state.editingId)?.createdAt||nowISO()):nowISO(),updatedAt:nowISO(),version:1};
+ const rec={id:state.editingId||uid(),standardId:$('#fStd').value,subjectId:$('#fSub').value,chapterId:ch,questionNumber:no,questionType:type,questionHtml:q,options:opts,correctAnswers:corr,explanation:$('#fExpl').innerHTML,solution:$('#fSol').innerHTML,diagram:diagramFromForm(),difficulty:$('#fDiff').value,source:$('#fSrc').value,exam:$('#fExam').value?[$('#fExam').value]:[],dpp:+$('#fDpp').value||'',year:+$('#fYear').value||null,topic:$('#fTopic').value.trim(),tags:$('#fTags').value.split(',').map(s=>s.trim()).filter(Boolean),status,createdAt:state.editingId?(state.mcqs.find(m=>m.id===state.editingId)?.createdAt||nowISO()):nowISO(),updatedAt:nowISO(),version:1};
  await dbPut('mcqs',rec);await loadAll();state.dirty=false;toast((status==='draft'?'Draft save ho gaya ✓':'MCQ save ho gaya ✓')+(bumped?` — Q${no} diya (pehle wala number pehle se tha, duplicate Q1 nahi banega)`:'')+` • Q${no}`);
  if(preview){state.expSel=new Set([rec.id]);state.expFilters={stds:[rec.standardId],subjects:[rec.subjectId],chapters:[rec.chapterId],difficulty:'',exam:'',year:'',status:'',q:''};go('pdf');return;}
  if(addNext){state.editingId=null;viewAdd($('#content'),null);return;}
@@ -1021,7 +1035,7 @@ function jGo(v){if(state.dirty&&!confirm('Form me unsaved changes hain — chhod
 
 /* ---- Export ---- */
 function formToMcq(){const q=$('#fQ');if(!q)return null;const opts=readOptions().filter(o=>jHas(o.html));
- return {id:state.editingId||'',standardId:$('#fStd').value,subjectId:$('#fSub').value,chapterId:$('#fCh').value,questionNumber:+$('#fNo').value||1,questionType:$('#fType').value,questionHtml:q.innerHTML.trim(),options:opts,correctAnswers:readCorrect().filter(c=>opts.some(o=>o.id===c)),explanation:$('#fExpl').innerHTML.trim(),solution:$('#fSol').innerHTML.trim(),difficulty:$('#fDiff').value,source:$('#fSrc').value,exam:$('#fExam').value?[$('#fExam').value]:[],dpp:+$('#fDpp').value||'',year:+$('#fYear').value||null,topic:$('#fTopic').value.trim(),tags:$('#fTags').value.split(',').map(s=>s.trim()).filter(Boolean),status:'published',version:1};}
+ return {id:state.editingId||'',standardId:$('#fStd').value,subjectId:$('#fSub').value,chapterId:$('#fCh').value,questionNumber:+$('#fNo').value||1,questionType:$('#fType').value,questionHtml:q.innerHTML.trim(),options:opts,correctAnswers:readCorrect().filter(c=>opts.some(o=>o.id===c)),explanation:$('#fExpl').innerHTML.trim(),solution:$('#fSol').innerHTML.trim(),diagram:diagramFromForm(),difficulty:$('#fDiff').value,source:$('#fSrc').value,exam:$('#fExam').value?[$('#fExam').value]:[],dpp:+$('#fDpp').value||'',year:+$('#fYear').value||null,topic:$('#fTopic').value.trim(),tags:$('#fTags').value.split(',').map(s=>s.trim()).filter(Boolean),status:'published',version:1};}
 function mcqToJson(m,o){const ch=state.chapters.find(c=>c.id===m.chapterId);const j={};
  if(o.meta&&m.id)j.id=m.id;
  j.standard=m.standardId;j.subject=m.subjectId;
@@ -1206,6 +1220,7 @@ function jFillForm(i){const r=JS_ST.rows[i];if(!r||!r.rec||!$('#fQ'))return;cons
  $('#fType').value=rec.questionType;$('#fNo').value=nextQNo(rec.standardId,rec.subjectId);$('#fDiff').value=rec.difficulty;
  $('#fQ').innerHTML=rec.questionHtml;onTypeChange();renderOptions({options:rec.options,correctAnswers:rec.correctAnswers});
  $('#fExpl').innerHTML=rec.explanation||'';const _fs=document.getElementById('fSol');if(_fs)_fs.innerHTML=rec.solution||'';
+ const _dt=$('#fDType');if(_dt)_dt.value=(rec.diagram&&rec.diagram.type)||'';const _dg=$('#fDiagram');if(_dg)_dg.value=rec.diagram?JSON.stringify(rec.diagram,null,1):'';diagPreview();
  const setSel=(id,v,fb)=>{const s=$(id);if(![...s.options].some(o=>(o.value||o.text)===v))v=fb;s.value=v;};
  setSel('#fSrc',rec.source,'Other');setSel('#fExam',(rec.exam&&rec.exam[0])||'','Other');
  $('#fYear').value=rec.year||'';$('#fDpp').value=rec.dpp||'';$('#fTopic').value=rec.topic||'';$('#fTags').value=(rec.tags||[]).join(', ');
@@ -1437,10 +1452,80 @@ function optLayoutOf(m,i){const s=state.settings;if(s.optLayout==='vertical')ret
  if(ws.length<=4&&sum<=avail)return 'row';
  if(ws.length>=2&&Math.max(...ws)<=(avail-GAP)/2)return 'grid';
  return 'list';}
+/* ===== Diagram system (SVG, data-driven) — 27 Nov 2026, Harry: system se graph banao =====
+   MCQ.diagram = {type:'line'|'bar', title, xLabel, yLabel, xMin,xMax,yMin,yMax, ticks,
+     lines:[{pts:[[x,y]..], dashed, color}], points:[{x,y,label,dx,dy,anchor}],
+     vlines:[{x,from,to}], hlines:[{y,from,to}], bars:[{label,value,color}]}
+   renderDiagram(d) returns inline SVG (preview + Print me dikhta hai; Download PDF
+   (html2canvas) me SVG poora nahi aa sakta — Print use karo). */
+const VP_DIAGRAM={type:'line',ticks:false,xLabel:'મોલઅંશ',yLabel:'બાષ્પદબાણ',xMin:0,xMax:1,yMin:0,yMax:100,
+ lines:[{pts:[[0,60],[1,100]],dashed:true},{pts:[[0,0],[1,100]]},{pts:[[0,60],[1,0]]}],
+ vlines:[{x:0.6,from:0,to:84}],
+ points:[
+  {x:0,y:0,label:'Q',dx:-8,dy:4,anchor:'end'},
+  {x:0,y:60,label:'Y',dx:7,dy:-6},
+  {x:1,y:100,label:'W',dx:8,dy:-4},
+  {x:1,y:0,label:'V',dx:2,dy:18},
+  {x:0.6,y:84,label:'R',dx:7,dy:4},
+  {x:0.6,y:60,label:'S',dx:7,dy:4},
+  {x:0.6,y:24,label:'T',dx:7,dy:4},
+  {x:0.6,y:0,label:'U',dx:2,dy:18}
+ ]};
+const DIAG_EX_LINE={type:'line',title:'ઉદાહરણ: તાપમાન vs સમય',xLabel:'સમય (મિનિટ)',yLabel:'તાપમાન (°C)',xMin:0,xMax:10,yMin:0,yMax:100,lines:[{pts:[[0,20],[10,90]]}],points:[{x:0,y:20,label:'A'},{x:10,y:90,label:'B'}]};
+const DIAG_EX_BAR={type:'bar',title:'ઉદાહરણ: વિદ્યાર્થીઓની સંખ્યા',xLabel:'વિષય',yLabel:'વિદ્યાર્થીઓ',yMin:0,yMax:50,bars:[{label:'ભૌતિક',value:40},{label:'રસાયણ',value:32},{label:'જીવ',value:45}]};
+function renderDiagram(d){
+ if(!d||typeof d!=='object'||!d.type)return '';
+ if(d.type!=='line'&&d.type!=='bar')return '';
+ const W=560,H=360,L=56,R=28,T=30,B=46,PW=W-L-R,PH=H-T-B;
+ const escA=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ let inner='';
+ if(d.title)inner+=`<text x="${W/2}" y="15" text-anchor="middle" font-size="14" font-weight="700" fill="#111">${escA(d.title)}</text>`;
+ inner+=`<line x1="${L}" y1="${T+PH}" x2="${W-R}" y2="${T+PH}" stroke="#111" stroke-width="1.6"/>`;
+ inner+=`<line x1="${L}" y1="${T+PH}" x2="${L}" y2="${T}" stroke="#111" stroke-width="1.6"/>`;
+ inner+=`<polygon points="${W-R},${T+PH} ${W-R-8},${T+PH-4} ${W-R-8},${T+PH+4}" fill="#111"/>`;
+ inner+=`<polygon points="${L},${T} ${L-4},${T+8} ${L+4},${T+8}" fill="#111"/>`;
+ const showTicks=d.ticks!==false;
+ if(d.type==='bar'){
+  const bars=Array.isArray(d.bars)?d.bars:[];
+  const yMax=(d.yMax!=null?d.yMax:Math.max(10,...bars.map(b=>+b.value||0))*1.15)||100;
+  const yMin=d.yMin||0;
+  const n=Math.max(1,bars.length),slot=PW/n,bw=Math.min(56,slot*0.55);
+  const X=i=>L+slot*i+slot/2, Y=v=>T+PH-((v-yMin)/(yMax-yMin))*PH;
+  if(showTicks)[0,0.5,1].forEach(f=>{const v=yMin+(yMax-yMin)*f;inner+=`<line x1="${L-4}" y1="${Y(v)}" x2="${L}" y2="${Y(v)}" stroke="#111" stroke-width="1"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="#333">${escA(Math.round(v))}</text>`;});
+  bars.forEach((b,i)=>{const v=+b.value||0,x=X(i)-bw/2,y=Y(v),h=Math.max(0,T+PH-y);
+   inner+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${escA(b.color||'#2563eb')}" stroke="#111" stroke-width="1"/>`;
+   inner+=`<text x="${X(i).toFixed(1)}" y="${(y-5).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#111">${escA(v)}</text>`;
+   inner+=`<text x="${X(i).toFixed(1)}" y="${T+PH+18}" text-anchor="middle" font-size="12" fill="#111">${escA(b.label||'')}</text>`;});
+  if(d.xLabel)inner+=`<text x="${L+PW/2}" y="${H-6}" text-anchor="middle" font-size="13" font-weight="600" fill="#111">${escA(d.xLabel)}</text>`;
+  if(d.yLabel)inner+=`<text x="14" y="${T+PH/2}" text-anchor="middle" font-size="13" font-weight="600" fill="#111" transform="rotate(-90 14 ${T+PH/2})">${escA(d.yLabel)}</text>`;
+  return `<div class="diag"><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:520px;height:auto;display:block;margin:6px auto" xmlns="http://www.w3.org/2000/svg" role="img">${inner}</svg></div>`;
+ }
+ const xMin=d.xMin||0,xMax=(d.xMax!=null?d.xMax:1),yMin=d.yMin||0,yMax=(d.yMax!=null?d.yMax:100);
+ const X=x=>L+((x-xMin)/(xMax-xMin))*PW, Y=y=>T+PH-((y-yMin)/(yMax-yMin))*PH;
+ if(showTicks){
+  [0,0.5,1].forEach(f=>{const xv=xMin+(xMax-xMin)*f;inner+=`<line x1="${X(xv).toFixed(1)}" y1="${T+PH}" x2="${X(xv).toFixed(1)}" y2="${T+PH+4}" stroke="#111" stroke-width="1"/><text x="${X(xv).toFixed(1)}" y="${T+PH+18}" text-anchor="middle" font-size="11" fill="#333">${escA(+xv.toFixed(2))}</text>`;});
+  [0,0.5,1].forEach(f=>{const yv=yMin+(yMax-yMin)*f;inner+=`<line x1="${L-4}" y1="${Y(yv).toFixed(1)}" x2="${L}" y2="${Y(yv).toFixed(1)}" stroke="#111" stroke-width="1"/><text x="${L-8}" y="${(Y(yv)+4).toFixed(1)}" text-anchor="end" font-size="11" fill="#333">${escA(Math.round(yv))}</text>`;});
+ }
+ (d.vlines||[]).forEach(v=>{inner+=`<line x1="${X(v.x).toFixed(1)}" y1="${Y(v.from!=null?v.from:yMin).toFixed(1)}" x2="${X(v.x).toFixed(1)}" y2="${Y(v.to!=null?v.to:yMax).toFixed(1)}" stroke="#555" stroke-width="1.2"/>`;});
+ (d.hlines||[]).forEach(v=>{inner+=`<line x1="${X(v.from!=null?v.from:xMin).toFixed(1)}" y1="${Y(v.y).toFixed(1)}" x2="${X(v.to!=null?v.to:xMax).toFixed(1)}" y2="${Y(v.y).toFixed(1)}" stroke="#555" stroke-width="1.2"/>`;});
+ (d.lines||[]).forEach(ln=>{const pts=(ln.pts||[]).map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ');if(!pts)return;inner+=`<polyline points="${pts}" fill="none" stroke="${escA(ln.color||'#111')}" stroke-width="${ln.width||2}" ${ln.dashed?'stroke-dasharray="7 5"':''}/>`;});
+ (d.points||[]).forEach(p=>{const x=X(p.x),y=Y(p.y);inner+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="#111"/>`;if(p.label!=null&&p.label!==''){const dx=p.dx!=null?p.dx:7,dy=p.dy!=null?p.dy:4,an=p.anchor||'start';inner+=`<text x="${(x+dx).toFixed(1)}" y="${(y+dy).toFixed(1)}" text-anchor="${an}" font-size="13" font-weight="700" fill="#111">${escA(p.label)}</text>`;}});
+ if(d.xLabel)inner+=`<text x="${L+PW/2}" y="${H-6}" text-anchor="middle" font-size="13" font-weight="600" fill="#111">${escA(d.xLabel)}</text>`;
+ if(d.yLabel)inner+=`<text x="14" y="${T+PH/2}" text-anchor="middle" font-size="13" font-weight="600" fill="#111" transform="rotate(-90 14 ${T+PH/2})">${escA(d.yLabel)}</text>`;
+ return `<div class="diag"><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:520px;height:auto;display:block;margin:6px auto" xmlns="http://www.w3.org/2000/svg" role="img">${inner}</svg></div>`;
+}
+/* Editor helpers — Diagram JSON */
+function diagParse(){try{const t=($('#fDiagram')?.value||'').trim();if(!t)return null;const d=JSON.parse(t);if(!d||typeof d!=='object'||!d.type)return null;return d;}catch(e){return{__err:String(e.message||e)};}}
+function diagramFromForm(){const d=diagParse();if(d&&d.__err)return null;return d;}
+function diagPreview(){const el=$('#fDiagPrev'),er=$('#fDiagErr');if(!el)return;const d=diagParse();if(d&&d.__err){if(er)er.textContent='JSON galat hai: '+d.__err;el.innerHTML='';return;}if(er)er.textContent='';el.innerHTML=d?renderDiagram(d):'';}
+function diagTypeChange(){const t=$('#fDType')?.value||'';const ta=$('#fDiagram');if(!ta)return;if(!t){ta.value='';diagPreview();return;}if(!ta.value.trim())ta.value=JSON.stringify(t==='bar'?DIAG_EX_BAR:DIAG_EX_LINE,null,1);diagPreview();}
+function diagLoadExample(k){const ta=$('#fDiagram');if(!ta)return;const d=k==='vp'?VP_DIAGRAM:(k==='bar'?DIAG_EX_BAR:DIAG_EX_LINE);const tp=$('#fDType');if(tp)tp.value=d.type;ta.value=JSON.stringify(d,null,1);diagPreview();}
+function diagClear(){const ta=$('#fDiagram');if(ta)ta.value='';const tp=$('#fDType');if(tp)tp.value='';diagPreview();}
 function renderQHtml(m,i,mode){const s=state.settings;const showAns=mode.includes('answers');const showExpl=mode.includes('expl');
  const lay=optLayoutOf(m,i);const ind=qIndentEm(i),indPx=Math.round(ind*s.qSize);
  /* exam tag sawal ke text ke BAAD (float right): sawal poori chaudai me likha jaata hai; jagah ho to last line ke right me, nahi to uske neeche right me aata hai */
  let h=`<div class="q"><div class="qtext qflex" style="font-size:${s.qSize}px;line-height:${s.lineSpacing};font-weight:700"><b class="qno" style="flex:none;width:${ind}em">Q${i})</b><span class="qbody">${fmtMath(inlineHtml(m.questionHtml))}${examYearTag(m)}</span></div>`;
+ if(m.diagram)h+=renderDiagram(m.diagram);
  const optSp=m.options.map((o,oi)=>`<span><b>(${oi+1})</b> ${fmtMath(inlineHtml(o.html))}</span>`).join('');
  if(lay==='row')h+=`<div class="opts-row" style="font-size:${s.optSize}px;line-height:${s.lineSpacing};padding-left:${indPx}px">${optSp}</div>`;
  else if(lay==='grid')h+=`<div class="opts-grid" style="font-size:${s.optSize}px;line-height:${s.lineSpacing};padding-left:${indPx}px">${optSp}</div>`;
@@ -1636,7 +1721,49 @@ function viewPdf(c){setTitle('PDF Preview','Style 8 Letterhead • A4 • live p
  if(list.length)pdfRefreshPreview();}
 async function logExport(kind){const list=selectedOrdered();if(!list.length)return;const rec={id:uid(),fileName:pdfFileName(),count:list.length,mode:state.pdfMode,kind,standardId:list[0].standardId,subjectId:list[0].subjectId,createdAt:nowISO()};try{await dbPut('exportHistory',rec);state.history.push(rec);}catch(e){}}
 async function repackPdfWhenFontsReady(){try{if(!document.fonts)return;const s=state.settings;await Promise.race([Promise.all([document.fonts.load('700 '+(s.qSize||14)+'px "Hind Vadodara"'),document.fonts.load('400 '+(s.optSize||13)+'px "Hind Vadodara"')]),new Promise(r=>setTimeout(r,3000))]);}catch(e){}}
-async function printPdf(){const list=selectedOrdered();if(!list.length)return toast('Pehle questions select karo');await renderPdfPaper($('#printArea'));logExport('print').catch(()=>{});window.print();toast('Print dialog khul gaya — Save as PDF bhi yahin se hoga ✓');}
+/* ===== Native (Capacitor) Print / Download / Share =====
+   MCQs Master Bijli app ke andar iframe me chalta hai. Android WebView me
+   window.print() aur navigator.share kaam nahi karte, aur blob download bhi
+   nahi hota — isliye teeno button kuch nahi karte the.
+   Bijli (parent) ke paas Capacitor ke Filesystem + Share plugins hain. Iframe
+   same-origin hai, isliye window.parent.Capacitor se plugins mil jate hain.
+   Native app me: asli PDF (jsPDF + html2canvas) banao, phir use Share karo
+   (share sheet) ya Documents me Save karo. Web (Chrome) me purana rasta. */
+function nativeCap(){try{if(window.Capacitor)return window.Capacitor;}catch(e){}try{if(window.parent&&window.parent!==window&&window.parent.Capacitor)return window.parent.Capacitor;}catch(e){}return null;}
+function isNativeApp(){const C=nativeCap();if(!C)return false;try{if(C.isNativePlatform&&C.isNativePlatform())return true;}catch(e){}try{if(C.getPlatform&&C.getPlatform()!=='web')return true;}catch(e){}try{if(window.androidBridge||(window.parent&&window.parent.androidBridge))return true;}catch(e){}return false;}
+function capPlugin(n){const C=nativeCap();if(!C)throw new Error('Native app nahi hai');if(C.Plugins&&C.Plugins[n])return C.Plugins[n];if(C.registerPlugin)return C.registerPlugin(n);throw new Error(n+' plugin nahi mila');}
+function blobToB64(blob){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const s=String(r.result||'');res(s.indexOf(',')>=0?s.split(',')[1]:s);};r.onerror=()=>rej(r.error||new Error('read fail'));r.readAsDataURL(blob);});}
+async function nativeShareFile(blob,fileName){const FS=capPlugin('Filesystem'),SH=capPlugin('Share');const b64=await blobToB64(blob);const w=await FS.writeFile({path:fileName,data:b64,directory:'CACHE'});await SH.share({title:fileName,url:w.uri,dialogTitle:fileName});return w.uri;}
+async function nativeSaveFile(blob,fileName){const FS=capPlugin('Filesystem');if(FS.requestPermissions){try{await FS.requestPermissions();}catch(e){}}const b64=await blobToB64(blob);const w=await FS.writeFile({path:'BijliManager/'+fileName,data:b64,directory:'DOCUMENTS',recursive:true});return w.uri;}
+/* Paper -> asli PDF (jsPDF + html2canvas), CBT scorecard wala pattern. Blob deta hai. */
+async function paperToPdfBlob(){
+ const list=selectedOrdered();if(!list.length)return null;
+ if(!(window.jspdf&&window.html2canvas))return null;
+ await pdfAssetsReady(list);
+ const stage=document.createElement('div');stage.style.cssText='position:absolute;left:-9999px;top:0;width:794px;visibility:hidden';document.body.appendChild(stage);
+ try{
+  stage.innerHTML=buildPdfHtml();pdfRenderKatex(stage);pdfFixOverflow(stage);
+  const pages=[...stage.querySelectorAll('.paper-page')];
+  if(!pages.length)return null;
+  const pdf=new jspdf.jsPDF('p','mm','a4');
+  for(let i=0;i<pages.length;i++){
+   const canvas=await html2canvas(pages[i],{scale:2,useCORS:true,backgroundColor:'#ffffff'});
+   if(i)pdf.addPage();
+   pdf.addImage(canvas.toDataURL('image/jpeg',0.92),'JPEG',0,0,210,297);
+  }
+  return pdf.output('blob');
+ }finally{stage.remove();}
+}
+async function printPdf(){const list=selectedOrdered();if(!list.length)return toast('Pehle questions select karo');
+ if(isNativeApp()){
+  toast('PDF ban raha hai… thoda wait karo');
+  const blob=await paperToPdfBlob();
+  if(!blob){toast('PDF engine load nahi hua — Chrome me kholo aur Print karo');return;}
+  try{await nativeShareFile(blob,pdfFileName());await logExport('print').catch(()=>{});toast('PDF share sheet khul gaya — PDF viewer se Print kar sakte ho ✓');}
+  catch(e){toast('Share nahi hua: '+(e.message||e));}
+  return;
+ }
+ await renderPdfPaper($('#printArea'));logExport('print').catch(()=>{});window.print();toast('Print dialog khul gaya — Save as PDF bhi yahin se hoga ✓');}
 function fitPdf(){const w=$('#pdfWrap');const pp=$('#pdfPaper');if(!w||!pp)return;const s=Math.min(1,w.clientWidth/830);pp.style.transform=s<1?('scale('+s+')'):'';pp.style.transformOrigin='top left';w.style.height=s<1?((pp.offsetHeight*s+12)+'px'):'';}
 window.addEventListener('resize',()=>{if(state.view==='pdf')fitPdf();});
 function paperMetaChanged(){const g=id=>{const el=document.getElementById(id);return el?el.value:'';};
@@ -1644,9 +1771,25 @@ function paperMetaChanged(){const g=id=>{const el=document.getElementById(id);re
  clearTimeout(window._pmTimer);window._pmTimer=setTimeout(()=>{saveSettings();pdfRefreshPreview();},300);}
 function clearPaperMeta(){['pmTitle','pmExam','pmDate','pmTime','pmMarks'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});paperMetaChanged();}
 async function downloadPdf(){const list=selectedOrdered();if(!list.length)return toast('Pehle questions select karo');
+ if(isNativeApp()){
+  toast('PDF ban raha hai… thoda wait karo');
+  const blob=await paperToPdfBlob();
+  if(!blob){toast('PDF engine load nahi hua — Chrome me kholo aur Download karo');return;}
+  try{await nativeSaveFile(blob,pdfFileName());await logExport('download').catch(()=>{});toast('PDF save ho gaya ✓ — Documents/BijliManager/ me milega');}
+  catch(e){toast('Save nahi hua: '+(e.message||e));}
+  return;
+ }
  /* Vector text PDF: html2canvas (image PDF, blur) hata diya. Print dialog -> "Save as PDF" */
  toast('Print dialog me "Save as PDF" chuno — sharp vector PDF milega ✓');await printPdf();}
 async function sharePdf(){const list=selectedOrdered();if(!list.length)return toast('Pehle questions select karo');
+ if(isNativeApp()){
+  toast('PDF ban raha hai… thoda wait karo');
+  const blob=await paperToPdfBlob();
+  if(!blob){toast('PDF engine load nahi hua — Chrome me kholo aur Share karo');return;}
+  try{await nativeShareFile(blob,pdfFileName());await logExport('share').catch(()=>{});toast('Share sheet khul gaya ✓');}
+  catch(e){toast('Share nahi hua: '+(e.message||e));}
+  return;
+ }
  if(navigator.share){try{await navigator.share({title:'PCB MCQ Studio',text:`${list.length} MCQs — ${pdfFileName()}`});await logExport('share');toast('Share ho gaya ✓');}catch(e){toast('Share cancel hua — Download karke share karo.');}}
  else{toast('Is browser me direct share nahi hai — Download karke share karo.');downloadPdf();}}
 /* ================= CBT MODE — Computer Based Test (NEET style) ================= */
@@ -2032,6 +2175,7 @@ function cbtExamView(c) {
   <div class="cbt-qcard">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Question ${t.current + 1}</b><span class="small muted">${esc(subjName(q.subjectId))} • ${esc(chapName(q.chapterId))}</span></div>
     <div class="cbt-qtext" style="margin-top:8px">${fmtMath(inlineHtml(q.questionHtml))}</div>
+    ${q.diagram?renderDiagram(q.diagram):''}
     <div style="margin-top:10px">${opts}</div>
     <p class="small muted" style="margin-top:8px">Progress auto-save hota rahega — browser band ho jaye to test resume ho jayega.</p>
   </div>
@@ -2412,35 +2556,54 @@ function cbtScorecardHtml(r) {
 }
 async function cbtPrintScorecard() {
   const r = state.cbtResult; if (!r) return toast('Pehle result kholo');
+  if (isNativeApp()) {
+    toast('Scorecard PDF ban raha hai… thoda wait karo');
+    const pdf = await cbtScorecardPdf(r);
+    if (!pdf) { toast('PDF engine load nahi hua — Chrome me kholo aur Print karo'); return; }
+    try { await nativeShareFile(pdf.output('blob'), cbtScorecardFileName(r)); toast('PDF share sheet khul gaya — PDF viewer se Print kar sakte ho ✓'); }
+    catch (e) { toast('Share nahi hua: ' + (e.message || e)); }
+    return;
+  }
   /* BUG FIX: pehle seedha window.print() hota tha — print CSS sirf #printArea dikhata hai jo khaali tha => white page */
   try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(x => setTimeout(x, 1500))]); } catch (e) { }
   $('#printArea').innerHTML = cbtScorecardHtml(r);
   window.print();
   toast('Print dialog khul gaya — "Save as PDF" chuno ✓');
 }
-async function cbtDownloadScorecard() {
-  const r = state.cbtResult; if (!r) return toast('Pehle result kholo');
-  if (!(window.jspdf && window.html2canvas)) { toast('PDF engine load nahi hua — Print dialog se Save as PDF karo'); return cbtPrintScorecard(); }
-  toast('Scorecard PDF ban raha hai… thoda wait karo');
+/* Scorecard -> jsPDF instance (native + web dono use karte hain). null = engine nahi / page nahi. */
+async function cbtScorecardPdf(r) {
+  if (!(window.jspdf && window.html2canvas)) return null;
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;z-index:-1';
   host.innerHTML = cbtScorecardHtml(r); document.body.appendChild(host);
   try {
     try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(x => setTimeout(x, 1500))]); } catch (e) { }
     const pages = [...host.querySelectorAll('.paper-page')];
+    if (!pages.length) return null;
     const pdf = new jspdf.jsPDF('p', 'mm', 'a4');
     for (let i = 0; i < pages.length; i++) {
       const canvas = await html2canvas(pages[i], { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
       if (i) pdf.addPage();
       pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
     }
-    const nm = ('CBT_' + (r.studentName || 'Student') + '_' + (r.testName || 'Test')).replace(/[^\w\u0A80-\u0AFF\-]+/g, '_') + '.pdf';
-    pdf.save(nm); toast('Scorecard PDF download ho gaya ✓');
+    return pdf;
+  } finally { host.remove(); }
+}
+function cbtScorecardFileName(r) { return ('CBT_' + (r.studentName || 'Student') + '_' + (r.testName || 'Test')).replace(/[^\w\u0A80-\u0AFF\-]+/g, '_') + '.pdf'; }
+async function cbtDownloadScorecard() {
+  const r = state.cbtResult; if (!r) return toast('Pehle result kholo');
+  if (!(window.jspdf && window.html2canvas)) { toast('PDF engine load nahi hua — Print dialog se Save as PDF karo'); return cbtPrintScorecard(); }
+  toast('Scorecard PDF ban raha hai… thoda wait karo');
+  const nm = cbtScorecardFileName(r);
+  try {
+    const pdf = await cbtScorecardPdf(r);
+    if (!pdf) throw new Error('PDF nahi bana');
+    if (isNativeApp()) { await nativeSaveFile(pdf.output('blob'), nm); toast('Scorecard PDF save ho gaya ✓ — Documents/BijliManager/ me milega'); }
+    else { pdf.save(nm); toast('Scorecard PDF download ho gaya ✓'); }
   } catch (e) {
     console.warn(e); toast('Direct PDF fail hua — Print dialog se Save as PDF karo');
-    host.remove(); return cbtPrintScorecard();
+    return cbtPrintScorecard();
   }
-  host.remove();
 }
 
 /* ---------- RESUME ---------- */
@@ -2574,7 +2737,7 @@ function normalizeDppMcq(m,ctx){
   if(m.topic)tags.push(String(m.topic));
   if(Array.isArray(m.tags))m.tags.forEach(t=>{if(t&&tags.indexOf(String(t))<0)tags.push(String(t));});
   const qTypeMap={match:'match',tft:'true-false',statement:'statement',simple:'single-correct'};
-  const rec={id:uid(),standardId:ctx.standardId,subjectId:ctx.subjectId,chapterId:ctx.chapterId,questionNumber:ctx.qNo,questionType:qTypeMap[type]||'single-correct',questionHtml:qHtml,options,correctAnswers:[letter],explanation:m.explanation?`<p>${esc(String(m.explanation))}</p>`:'',solution:m.solution?dppSolHtml(m.solution):'',difficulty:m.difficulty||'medium',source:m.source||ctx.source||'Yakeen NEET Gujarati 2027',exam,dpp:dppNo,year:m.year||ctx.year||'',topic:m.topic||'',tags,status:'published',createdAt:nowISO(),updatedAt:nowISO()};
+  const rec={id:uid(),standardId:ctx.standardId,subjectId:ctx.subjectId,chapterId:ctx.chapterId,questionNumber:ctx.qNo,questionType:qTypeMap[type]||'single-correct',questionHtml:qHtml,options,correctAnswers:[letter],explanation:m.explanation?`<p>${esc(String(m.explanation))}</p>`:'',solution:m.solution?dppSolHtml(m.solution):'',diagram:m.diagram||null,difficulty:m.difficulty||'medium',source:m.source||ctx.source||'Yakeen NEET Gujarati 2027',exam,dpp:dppNo,year:m.year||ctx.year||'',topic:m.topic||'',tags,status:'published',createdAt:nowISO(),updatedAt:nowISO()};
   return{rec,type};
 }
 /* ---------- Embedded DPP 240 (24 Nov 2026, Harry: "json andar hi load kardo, ek hi html do") ----------
@@ -2605,8 +2768,8 @@ async function seedDpp240(){
    const ex=seen.get(k);
    if(ex){
     dup++;
-    if(JSON.stringify(ex.correctAnswers)!==JSON.stringify(r.rec.correctAnswers)||ex.questionHtml!==r.rec.questionHtml||JSON.stringify(ex.options)!==JSON.stringify(r.rec.options)||(!ex.solution&&r.rec.solution)){
-     ex.correctAnswers=r.rec.correctAnswers;ex.questionHtml=r.rec.questionHtml;ex.options=r.rec.options;ex.dpp=r.rec.dpp;ex.tags=r.rec.tags;if(!ex.solution&&r.rec.solution)ex.solution=r.rec.solution;ex.updatedAt=nowISO();await dbPut('mcqs',ex);updated++;
+    if(JSON.stringify(ex.correctAnswers)!==JSON.stringify(r.rec.correctAnswers)||ex.questionHtml!==r.rec.questionHtml||JSON.stringify(ex.options)!==JSON.stringify(r.rec.options)||(!ex.solution&&r.rec.solution)||(!ex.diagram&&r.rec.diagram)){
+     ex.correctAnswers=r.rec.correctAnswers;ex.questionHtml=r.rec.questionHtml;ex.options=r.rec.options;ex.dpp=r.rec.dpp;ex.tags=r.rec.tags;if(!ex.solution&&r.rec.solution)ex.solution=r.rec.solution;if(!ex.diagram&&r.rec.diagram)ex.diagram=r.rec.diagram;ex.updatedAt=nowISO();await dbPut('mcqs',ex);updated++;
     }
     continue;
    }
@@ -2720,27 +2883,30 @@ renderNav();
 </script>
 <script>
 /* ===== MCQs Master — Cloud Sync (Supabase, Bijli Sync Key) =====
-   Bijli Manager Pro > More > MCQs Master se khulta hai.
-   Poora MCQ data (IndexedDB ke 12 stores) ek JSON snapshot banake
-   Supabase table mcqs_data me save hota hai (RPC mcqs_save).
+   FULL AUTO SYNC — kuch bhi dabane ki zaroorat nahi:
+   - App khulte hi cloud check karta hai: naya data ho to apne aap load.
+   - Badlav karte hi (5 sec me) cloud pe save. App band karte time bhi save.
+   - Wapas aate hi (aur har 5 min) cloud check karta hai.
+   - Sirf ek case me puchta hai: dono device pe ek saath alag badlav (conflict)
+     — tab Backup & Restore > Cloud Sync me Load ya Overwrite chuno.
    Login alag se nahi — Bijli ka Sync Key session (localStorage
    'bijli_cloud_v1', same origin) use hota hai. */
 window.MCQSYNC=(()=>{
 const CFG={url:'https://qiaxmsqsvrkpeybropau.supabase.co',key:'sb_publishable_PWpJGjLJ2olYnKoyhCmdYA_h6b5E7is'};
 const LS_KEY='bijli_cloud_v1', REV_KEY='mcq_sync_rev', AUTO_KEY='mcq_sync_auto', LAST_KEY='mcq_sync_last';
 const STORES=['standards','subjects','chapters','mcqs','collections','collectionItems','pdfPresets','exportHistory','appSettings','attachments','migrationMetadata','cbtResults'];
-let busy=0;
+let busy=0, ready=false, conflictToastShown=false;
 function sess(){try{const s=JSON.parse(localStorage.getItem(LS_KEY)||'null');return (s&&s.at)?s:null;}catch(e){return null;}}
 function saveSess(s){try{localStorage.setItem(LS_KEY,JSON.stringify(s));}catch(e){}}
 function rev(){return +(localStorage.getItem(REV_KEY)||'0')||0;}
 function setRev(v){try{localStorage.setItem(REV_KEY,String(v));}catch(e){}}
-function auto(){try{return localStorage.getItem(AUTO_KEY)==='1';}catch(e){return false;}}
-function setAuto(v){try{localStorage.setItem(AUTO_KEY,v?'1':'0');}catch(e){} renderSyncCard(); if(v) schedulePush(2000);}
+function auto(){try{return localStorage.getItem(AUTO_KEY)!=='0';}catch(e){return true;}}
+function setAuto(v){try{localStorage.setItem(AUTO_KEY,v?'1':'0');}catch(e){} renderSyncCard(); if(v) autoSync().catch(()=>{});}
 function lastSnap(){try{return localStorage.getItem(LAST_KEY)||'';}catch(e){return '';}}
 function setLastSnap(v){try{localStorage.setItem(LAST_KEY,v);}catch(e){}}
 function hm(){return new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});}
 function setMsg(t){const el=document.getElementById('mcqSyncMsg');if(el)el.textContent=t;}
-function statusText(){const s=sess();if(!s)return 'Cloud sync login nahi hai — Bijli > Settings > Cloud sync se Sync Key se login karo, phir yahan Save dabao.';return 'Login hai ✓ (Bijli Sync Key). Last rev: '+(rev()||'—');}
+function statusText(){const s=sess();if(!s)return 'Cloud sync login nahi hai — Bijli > Settings > Cloud sync se Sync Key se login karo, phir sab apne aap sync hoga.';return 'Auto sync '+(auto()?'ON ✓':'OFF')+' (Bijli Sync Key). Last rev: '+(rev()||'—');}
 async function fresh(){
   const s=sess(); if(!s||!s.rt) throw new Error('Dobara login karo');
   if(s.exp-60>Date.now()/1000) return;
@@ -2764,8 +2930,34 @@ async function sb(path,o){
 async function getRemote(){const j=await sb('/rest/v1/mcqs_data?select=data,rev,updated_at');return (j&&j[0])||null;}
 async function snapshot(){const d={};for(const st of STORES){try{d[st]=await dbAll(st);}catch(e){d[st]=[];}}return d;}
 function validSnap(d){return d&&typeof d==='object'&&!Array.isArray(d)&&Array.isArray(d.mcqs)&&Array.isArray(d.chapters);}
+function conflictMsg(){return 'Cloud me kisi aur device se badlav hua hai. Backup & Restore > Cloud Sync me Load ya Overwrite chuno.';}
+function noteConflict(){setMsg('⚠️ '+conflictMsg());if(!conflictToastShown){conflictToastShown=true;toast('⚠️ Dono device pe badlav hai — Backup me Load ya Overwrite chuno');}}
+function userIsBusyEditing(){
+  try{if(typeof state!=='undefined'&&state&&(state.view==='add'||state.view==='cbt'))return true;}catch(e){}
+  const a=document.activeElement;
+  if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.isContentEditable))return true;
+  return false;
+}
+async function doPull(r){
+  const d=r.data&&r.data.d;
+  if(!validSnap(d)){toast('Cloud ka MCQs data sahi nahi hai, isliye load nahi kiya.');return false;}
+  for(const st of STORES){const cur=await dbAll(st);for(const rec of cur){try{await dbDel(st,rec.id);}catch(e){}}}
+  for(const st of STORES){for(const rec of (d[st]||[])){try{await dbPut(st,rec);}catch(e){}}}
+  setRev(r.rev); setLastSnap(JSON.stringify(d)); conflictToastShown=false;
+  await loadAll(); renderView(); renderSyncCard();
+  setMsg('Cloud se naya data aa gaya ✓ '+hm()+' (rev '+r.rev+')');
+  try{window.dispatchEvent(new CustomEvent('mcq:synced'));}catch(e){}
+  return true;
+}
 let pushTimer=null;
-function schedulePush(ms){if(!auto())return;clearTimeout(pushTimer);pushTimer=setTimeout(()=>{push(false).catch(()=>{});},ms||5000);}
+function schedulePush(ms){if(!ready||!auto())return;clearTimeout(pushTimer);pushTimer=setTimeout(()=>{push(false).catch(()=>{});},ms||5000);}
+async function saveToCloud(d,lc,have){
+  const nv=await sb('/rest/v1/rpc/mcqs_save',{method:'POST',body:{p_data:{v:1,d:d},p_expected_rev:have}});
+  if(nv===-1){noteConflict();return -1;}
+  setRev(nv); setLastSnap(lc); conflictToastShown=false;
+  setMsg('Cloud me save ho gaya ✓ '+hm()+' (rev '+nv+')');
+  return nv;
+}
 async function push(manual,force){
   if(busy)return; if(!sess()){setMsg('Cloud sync login nahi hai — Bijli > Settings > Cloud sync se Sync Key se login karo.'); if(manual) toast('❌ Bijli me Cloud sync login nahi hai'); return;}
   busy=1;
@@ -2776,11 +2968,9 @@ async function push(manual,force){
     if(!force&&total===0){setMsg('Is phone me MCQ data nahi mila, isliye cloud me save nahi kiya.');return;}
     if(!force&&lc===lastSnap()){setMsg('Pehle se synced hai ✓ (koi badlav nahi) • rev '+rev());return;}
     const r=await getRemote(), have=r?r.rev:0;
-    if(r&&!force&&have!==rev()){setMsg('Cloud me kisi aur device se badlav hua hai. Neeche Load ya Overwrite chuno.'); if(manual) toast('⚠️ Cloud me naya data hai — Load ya Overwrite chuno'); return;}
-    const nv=await sb('/rest/v1/rpc/mcqs_save',{method:'POST',body:{p_data:{v:1,d:d},p_expected_rev:have}});
-    if(nv===-1){setMsg('Cloud me data badal chuka hai (conflict). Load ya Overwrite chuno.'); return;}
-    setRev(nv); setLastSnap(lc); setMsg('Cloud me save ho gaya ✓ '+hm()+' (rev '+nv+')');
-    if(manual) toast('Cloud me save ho gaya ✓');
+    if(r&&!force&&have!==rev()){noteConflict(); return;}
+    const nv=await saveToCloud(d,lc,have);
+    if(nv!==-1&&manual) toast('Cloud me save ho gaya ✓');
   }catch(x){ setMsg('Save nahi hua: '+(x.message||x)); if(manual) toast('❌ Save nahi hua: '+(x.message||x)); }
   finally{busy=0; renderSyncCard();}
 }
@@ -2790,34 +2980,90 @@ async function pull(skipAsk){
   try{
     const r=await getRemote();
     if(!r){toast('Cloud me abhi koi MCQs data nahi hai. Pehle Save dabao.');return;}
-    const d=r.data&&r.data.d;
-    if(!validSnap(d)){toast('Cloud ka MCQs data sahi nahi hai, isliye load nahi kiya.');return;}
     if(!skipAsk&&!confirm('Cloud ka MCQs data load karein? Abhi ka data safety backup (download) me rahega.'))return;
     try{ await fullBackup(); }catch(e){}
-    for(const st of STORES){ const cur=await dbAll(st); for(const rec of cur){ try{await dbDel(st,rec.id);}catch(e){} } }
-    for(const st of STORES){ for(const rec of (d[st]||[])){ try{await dbPut(st,rec);}catch(e){} } }
-    setRev(r.rev); setLastSnap(JSON.stringify(d));
-    await loadAll(); renderView(); renderSyncCard();
-    setMsg('Cloud se load ho gaya ✓ '+hm()+' (rev '+r.rev+')');
-    toast('Cloud se load ho gaya ✓');
-    try{window.dispatchEvent(new CustomEvent('mcq:synced'));}catch(e){}
+    const ok=await doPull(r);
+    if(ok) toast('Cloud se load ho gaya ✓');
   }catch(x){ setMsg('Load nahi hua: '+(x.message||x)); toast('❌ Load nahi hua: '+(x.message||x)); }
   finally{busy=0; renderSyncCard();}
 }
 async function overwrite(){ if(!confirm('Cloud ka MCQs data hat jayega aur is phone ka data wahan chala jayega. Pakka?'))return; await push(true,true); }
+async function autoSync(){
+  if(busy||!auto())return;
+  if(!sess()){setMsg('Cloud sync login nahi hai — Bijli > Settings > Cloud sync se Sync Key se login karo.');return;}
+  busy=1;
+  try{
+    const d=await snapshot();
+    const lc=JSON.stringify(d);
+    const total=STORES.reduce((n,st)=>n+((d[st]||[]).length),0);
+    const r=await getRemote();
+    if(!r){
+      if(total===0){setMsg('Is phone me MCQ data nahi mila.');return;}
+      await saveToCloud(d,lc,0);
+      return;
+    }
+    if(r.rev===rev()){
+      if(lc===lastSnap()){setMsg('Synced ✓ (rev '+rev()+')');return;}
+      await saveToCloud(d,lc,r.rev);
+      return;
+    }
+    if(r.rev>rev()){
+      if(lc===lastSnap()){
+        if(userIsBusyEditing()){setMsg('Cloud me naya data hai — edit/exam khatam hote hi apne aap aa jayega.');return;}
+        const ok=await doPull(r);
+        if(ok) toast('Cloud se naya data aa gaya ✓');
+        return;
+      }
+      noteConflict();
+      return;
+    }
+    await saveToCloud(d,lc,r.rev);
+  }catch(x){ setMsg('Auto sync nahi hua: '+(x.message||x)); }
+  finally{busy=0; renderSyncCard();}
+}
 function renderSyncCard(){
   const el=document.getElementById('mcqSyncMsg'); if(el) el.textContent=statusText();
   const cb=document.getElementById('mcqAutoSync'); if(cb) cb.checked=auto();
 }
 function cardHTML(){
-  return '<div class="card" style="margin-top:14px"><h3>☁️ Cloud Sync (Supabase)</h3>'
-  +'<p class="sub">MCQs Master ka saara data — sawal, chapters, collections, CBT results, settings — Bijli ke Sync Key se cloud pe save hota hai. Dusre phone pe wahi Sync Key se login karke Load dabao, sab kuch aa jayega.</p>'
-  +'<div class="row"><button class="btn teal" onclick="MCQSYNC.push(true)">⬆ Cloud pe save karo</button><button class="btn outline" onclick="MCQSYNC.pull()">⬇ Cloud se load karo</button><button class="btn outline" onclick="MCQSYNC.overwrite()">Overwrite (cloud wala hatake phone wala daalo)</button></div>'
-  +'<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="mcqAutoSync" style="width:auto;margin:0" '+(auto()?'checked':'')+' onchange="MCQSYNC.setAuto(this.checked)"> Auto sync (app band karte time badlav apne aap save ho)</label>'
+  return '<div class="card" style="margin-top:14px"><h3>☁️ Cloud Sync (Supabase) — Full Auto</h3>'
+  +'<p class="sub">Kuch dabane ki zaroorat nahi — app khulte hi cloud se naya data aa jata hai, aur badlav karte hi cloud pe save ho jata hai. Bijli ke Sync Key se chalta hai.</p>'
+  +'<div class="row"><button class="btn teal" onclick="MCQSYNC.push(true)">⬆ Abhi save karo</button><button class="btn outline" onclick="MCQSYNC.pull()">⬇ Abhi load karo</button><button class="btn outline" onclick="MCQSYNC.overwrite()">Overwrite (cloud wala hatake phone wala daalo)</button></div>'
+  +'<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="mcqAutoSync" style="width:auto;margin:0" '+(auto()?'checked':'')+' onchange="MCQSYNC.setAuto(this.checked)"> Auto sync (band karne par sync ruk jayega)</label>'
   +'<p class="small muted" id="mcqSyncMsg" style="margin-top:10px">'+statusText()+'</p></div>';
 }
-document.addEventListener('visibilitychange',()=>{ if(document.hidden) schedulePush(1000); });
-return {push,pull,overwrite,setAuto,auto,renderSyncCard,cardHTML,statusText};
+function wrapDbWrites(){
+  if(window.__mcqSyncWrapped) return;
+  const _put=window.dbPut, _del=window.dbDel;
+  if(typeof _put!=='function'||typeof _del!=='function') return;
+  window.__mcqSyncWrapped=true;
+  window.dbPut=async function(store,val){let r;try{r=await _put(store,val);}catch(e){throw e;}try{schedulePush(5000);}catch(e){}return r;};
+  window.dbDel=async function(store,id){let r;try{r=await _del(store,id);}catch(e){throw e;}try{schedulePush(5000);}catch(e){}return r;};
+}
+function waitForAppReady(){
+  let tries=0;
+  const t=setInterval(()=>{
+    tries++;
+    const el=document.getElementById('dbStatus');
+    const tx=el?(el.textContent||''):'';
+    const ok=/Connected|Fallback/.test(tx);
+    const bad=/Error/.test(tx);
+    if(ok||bad||tries>=60){
+      clearInterval(t);
+      ready=true;
+      wrapDbWrites();
+      if(ok&&auto()) autoSync().catch(()=>{});
+      renderSyncCard();
+    }
+  },500);
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ schedulePush(1000); }
+  else if(ready&&auto()){ setTimeout(()=>{ autoSync().catch(()=>{}); },1500); }
+});
+setInterval(()=>{ if(!document.hidden&&ready&&auto()) autoSync().catch(()=>{}); },300000);
+waitForAppReady();
+return {push,pull,overwrite,setAuto,auto,autoSync,renderSyncCard,cardHTML,statusText};
 })();
 </script>
 </body>
