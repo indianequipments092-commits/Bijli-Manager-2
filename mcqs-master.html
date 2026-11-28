@@ -1831,7 +1831,7 @@ function blobToB64(blob){return new Promise((res,rej)=>{const r=new FileReader()
 async function nativeShareFile(blob,fileName){const FS=capPlugin('Filesystem'),SH=capPlugin('Share');const b64=await blobToB64(blob);const w=await FS.writeFile({path:fileName,data:b64,directory:'CACHE'});await SH.share({title:fileName,url:w.uri,dialogTitle:fileName});return w.uri;}
 async function nativeSaveFile(blob,fileName){const FS=capPlugin('Filesystem');if(FS.requestPermissions){try{await FS.requestPermissions();}catch(e){}}const b64=await blobToB64(blob);const w=await FS.writeFile({path:'BijliManager/'+fileName,data:b64,directory:'DOCUMENTS',recursive:true});return w.uri;}
 /* Paper -> asli PDF (jsPDF + html2canvas), CBT scorecard wala pattern. Blob deta hai. */
-async function paperToPdfBlob(){
+async function paperToPdfBlob(onProgress){
  const list=selectedOrdered();if(!list.length)return null;
  if(!(window.jspdf&&window.html2canvas))return null;
  await pdfAssetsReady(list);
@@ -1842,15 +1842,21 @@ async function paperToPdfBlob(){
   if(!pages.length)return null;
   const pdf=new jspdf.jsPDF('p','mm','a4');
   for(let i=0;i<pages.length;i++){
-   const canvas=await html2canvas(pages[i],{scale:2,useCORS:true,backgroundColor:'#ffffff'});
+   /* yield: UI freeze nahi hogi (scroll chalta rahega); progress dikhega */
+   await new Promise(r=>setTimeout(r,0));
+   if(onProgress)try{onProgress(i+1,pages.length);}catch(e){}
+   let canvas=null;
+   try{canvas=await html2canvas(pages[i],{scale:1.5,useCORS:true,backgroundColor:'#ffffff'});}
+   catch(e){/* ek page fail ho to bhi baaki pages banao — poora PDF kharab nahi hoga */}
+   if(!canvas)continue;
    if(i)pdf.addPage();
-   pdf.addImage(canvas.toDataURL('image/jpeg',0.92),'JPEG',0,0,210,297);
+   try{pdf.addImage(canvas.toDataURL('image/jpeg',0.88),'JPEG',0,0,210,297);}catch(e){}
   }
   return pdf.output('blob');
  }finally{stage.remove();}
 }
 /* ===== PDF out — safe: kabhi silent fail nahi (har error pe toast) ===== */
-async function getPdfBlob(){if(!(window.jspdf&&window.html2canvas)){toast('PDF engine (jsPDF) load nahi hua — internet on karke dobara try karo');return null;}try{toast('PDF ban raha hai… thoda wait karo');const blob=await paperToPdfBlob();if(!blob){toast('PDF ban nahi paya — dobara try karo');return null;}return blob;}catch(e){toast('PDF banate waqt error: '+((e&&e.message)?e.message:e));return null;}}
+async function getPdfBlob(){if(!(window.jspdf&&window.html2canvas)){toast('PDF engine (jsPDF) load nahi hua — internet on karke dobara try karo');return null;}try{toast('PDF ban raha hai… thoda wait karo');const blob=await paperToPdfBlob((d,t)=>{toast('PDF ban raha hai… page '+d+'/'+t);});if(!blob){toast('PDF ban nahi paya — dobara try karo');return null;}return blob;}catch(e){toast('PDF banate waqt error: '+((e&&e.message)?e.message:e));return null;}}
 function triggerDownload(blob,fileName){try{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();setTimeout(()=>{try{URL.revokeObjectURL(url);}catch(e){}a.remove();},3000);return true;}catch(e){return false;}}
 async function sharePdfFile(blob,fileName){try{const file=new File([blob],fileName,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:fileName});return 'shared';}if(navigator.share){try{await navigator.share({files:[file],title:fileName});return 'shared';}catch(e){if(e&&e.name==='AbortError')return 'cancelled';throw e;}}}catch(e){if(e&&e.name==='AbortError')return 'cancelled';return 'unsupported';}return 'unsupported';}
 async function printPdf(){const list=selectedOrdered();if(!list.length)return toast('Pehle questions select karo');
