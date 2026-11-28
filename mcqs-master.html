@@ -100,8 +100,8 @@ th{background:#f8fafc;font-size:12px;color:#475569;text-transform:uppercase;lett
 .paper .opts-row span{white-space:nowrap}
 .paper .opts-grid{display:block;padding-left:32px;margin-top:1px}
 .paper .opts-grid span{display:inline-block;width:48%;min-width:0;overflow-wrap:break-word;vertical-align:top}
-.paper .matchtbl{width:100%;border-collapse:collapse;font-size:.92em;margin:2px 0 4px}
-.paper .matchtbl th,.paper .matchtbl td{border:1px solid #cbd5e1;padding:2px 6px;text-align:left;vertical-align:top}
+.paper .matchtbl{width:100%;border-collapse:collapse;font-size:.92em;margin:.18em 0 .36em}
+.paper .matchtbl th,.paper .matchtbl td{border:1px solid #cbd5e1;padding:.2em .6em;text-align:left;vertical-align:top;font-size:inherit}
 .paper .matchtbl th{background:#eef2ff;color:#1e40af}
 .paper .frac{display:inline-block;vertical-align:middle;text-align:center;margin:0 2px;white-space:nowrap}
 .paper .frac .fnum{display:block;border-bottom:1.5px solid #111;padding:0 4px;line-height:1.15;white-space:nowrap}
@@ -336,8 +336,8 @@ body.cbt-dark.cbt-exam-mode .btn.dark{background:#2563eb}
 body.cbt-dark.cbt-exam-mode .muted,body.cbt-dark.cbt-exam-mode .small.muted{color:#94a3b8}
 body.cbt-dark.cbt-exam-mode .modal-box,body.cbt-dark.cbt-exam-mode #modalBox{background:#111a2e;color:#e2e8f0}
 /* ===== CBT dark-theme deep fix: tafavat/match table, pasted colours, fractions, images, legend ===== */
-.cbt-qcard table{width:100%;border-collapse:collapse;margin:8px 0;font-size:.9em}
-.cbt-qcard th,.cbt-qcard td{border:1px solid #cbd5e1;padding:6px 10px;text-align:left;vertical-align:top;text-transform:none;letter-spacing:0;font-size:inherit}
+.cbt-qcard table{width:100%;border-collapse:collapse;margin:.3em 0;font-size:.9em}
+.cbt-qcard th,.cbt-qcard td{border:1px solid #cbd5e1;padding:.25em .45em;text-align:left;vertical-align:top;text-transform:none;letter-spacing:0;font-size:inherit}
 .cbt-qcard th{background:#eef2ff;color:#1e40af}
 .cbt-qcard .frac{display:inline-block;vertical-align:middle;text-align:center;margin:0 2px;white-space:nowrap}
 .cbt-qcard .frac .fnum{display:block;border-bottom:1.5px solid currentColor;padding:0 4px;line-height:1.15;white-space:nowrap}
@@ -405,7 +405,7 @@ body.cbt-dark.cbt-exam-mode .btn.outline:disabled{opacity:.45}
 .actionbar .btn{justify-content:center}.actionbar .btn.primary{background:linear-gradient(135deg,#2563eb,#1d4ed8);box-shadow:0 6px 16px rgba(37,99,235,.35)}
 .livepaper{padding:18px!important;box-shadow:none!important;border:1px solid var(--line)!important;border-radius:12px;max-height:60vh;overflow:auto;font-size:14px}
 .livepaper img{max-width:100%;height:auto}
-.paper .q img{max-width:100%;height:auto}
+.paper .q img{max-width:336px;height:auto}
 .diag text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
 .tipcard{background:linear-gradient(135deg,#fffbeb,#fff)}
 @media(max-width:1100px){.addgrid{grid-template-columns:minmax(0,1fr)}.addside{position:static;order:2}.livepaper{max-height:none}}
@@ -1610,15 +1610,16 @@ function diagPreview(){const el=$('#fDiagPrev'),er=$('#fDiagErr');if(!el)return;
 function diagTypeChange(){const t=$('#fDType')?.value||'';const ta=$('#fDiagram');if(!ta)return;if(!t){ta.value='';diagPreview();return;}if(!ta.value.trim())ta.value=JSON.stringify(t==='bar'?DIAG_EX_BAR:DIAG_EX_LINE,null,1);diagPreview();}
 function diagLoadExample(k){const ta=$('#fDiagram');if(!ta)return;const d=k==='vp'?VP_DIAGRAM:(k==='bar'?DIAG_EX_BAR:DIAG_EX_LINE);const tp=$('#fDType');if(tp)tp.value=d.type;ta.value=JSON.stringify(d,null,1);diagPreview();}
 function diagClear(){const ta=$('#fDiagram');if(ta)ta.value='';const tp=$('#fDType');if(tp)tp.value='';diagPreview();}
+function scalePaperMedia(html,q){const fs=(0.92*q).toFixed(1),mw=Math.round(q*24);return String(html||'').replace(/<table class="matchtbl">/g,'<table class="matchtbl" style="font-size:'+fs+'px">').replace(/<img /g,'<img style="max-width:'+mw+'px;height:auto" ');}
 function renderQHtml(m,i,mode){const s=state.settings;const showAns=mode.includes('answers');const showExpl=mode.includes('expl');
  const lay=optLayoutOf(m,i);const ind=qIndentEm(i),indPx=Math.round(ind*s.qSize);
  /* exam tag sawal ke text ke BAAD (float right): sawal poori chaudai me likha jaata hai; jagah ho to last line ke right me, nahi to uske neeche right me aata hai */
- let h=`<div class="q"><div class="qtext qflex" style="font-size:${s.qSize}px;line-height:${s.lineSpacing};font-weight:700"><b class="qno" style="flex:none;width:${ind}em">Q${i})</b><span class="qbody">${fmtAllMath(inlineHtml(m.questionHtml))}${examYearTag(m)}</span></div>`;
+ let h=`<div class="q"><div class="qtext qflex" style="--qs:${s.qSize}px;font-size:${s.qSize}px;line-height:${s.lineSpacing};font-weight:700"><b class="qno" style="flex:none;width:${ind}em">Q${i})</b><span class="qbody">${scalePaperMedia(fmtAllMath(inlineHtml(m.questionHtml)),s.qSize||14)}${examYearTag(m)}</span></div>`;
  if(m.diagram)h+=renderDiagram(m.diagram,(state.settings.qSize||14)/14);
- const optSp=m.options.map((o,oi)=>`<span><b>(${oi+1})</b> ${fmtAllMath(inlineHtml(o.html))}</span>`).join('');
+ const optSp=m.options.map((o,oi)=>`<span><b>(${oi+1})</b> ${scalePaperMedia(fmtAllMath(inlineHtml(o.html)),s.qSize||14)}</span>`).join('');
  if(lay==='row')h+=`<div class="opts-row" style="font-size:${s.optSize}px;line-height:${s.lineSpacing};padding-left:${indPx}px">${optSp}</div>`;
  else if(lay==='grid')h+=`<div class="opts-grid" style="font-size:${s.optSize}px;line-height:${s.lineSpacing};padding-left:${indPx}px">${optSp}</div>`;
- else{h+=`<div class="opts" style="font-size:${s.optSize}px;padding-left:${indPx}px">`+m.options.map((o,oi)=>`<div class="opt"><b>(${oi+1})</b> ${fmtAllMath(inlineHtml(o.html))}</div>`).join('')+'</div>';}
+ else{h+=`<div class="opts" style="font-size:${s.optSize}px;padding-left:${indPx}px">`+m.options.map((o,oi)=>`<div class="opt"><b>(${oi+1})</b> ${scalePaperMedia(fmtAllMath(inlineHtml(o.html)),s.qSize||14)}</div>`).join('')+'</div>';}
  if(showAns)h+=`<div class="ans" style="font-size:${s.optSize}px">Answer: (${m.correctAnswers.map(a=>optNum(m,a)).join(', ')})</div>`;
  if(showExpl&&stripHtml(m.explanation))h+=`<div class="expl" style="font-size:${s.optSize}px"><b>Explanation:</b> ${m.explanation}</div>`;
  return h+'</div>';}
@@ -1848,16 +1849,24 @@ async function paperToPdfBlob(){
   return pdf.output('blob');
  }finally{stage.remove();}
 }
+/* ===== PDF out — safe: kabhi silent fail nahi (har error pe toast) ===== */
+async function getPdfBlob(){if(!(window.jspdf&&window.html2canvas)){toast('PDF engine (jsPDF) load nahi hua — internet on karke dobara try karo');return null;}try{toast('PDF ban raha hai… thoda wait karo');const blob=await paperToPdfBlob();if(!blob){toast('PDF ban nahi paya — dobara try karo');return null;}return blob;}catch(e){toast('PDF banate waqt error: '+((e&&e.message)?e.message:e));return null;}}
+function triggerDownload(blob,fileName){try{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();setTimeout(()=>{try{URL.revokeObjectURL(url);}catch(e){}a.remove();},3000);return true;}catch(e){return false;}}
+async function sharePdfFile(blob,fileName){try{const file=new File([blob],fileName,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:fileName});return 'shared';}if(navigator.share){try{await navigator.share({files:[file],title:fileName});return 'shared';}catch(e){if(e&&e.name==='AbortError')return 'cancelled';throw e;}}}catch(e){if(e&&e.name==='AbortError')return 'cancelled';return 'unsupported';}return 'unsupported';}
 async function printPdf(){const list=selectedOrdered();if(!list.length)return toast('Pehle questions select karo');
  if(isNativeApp()){
-  toast('PDF ban raha hai… thoda wait karo');
-  const blob=await paperToPdfBlob();
-  if(!blob){toast('PDF engine load nahi hua — Chrome me kholo aur Print karo');return;}
+  const blob=await getPdfBlob();if(!blob)return;
   try{await nativeShareFile(blob,pdfFileName());await logExport('print').catch(()=>{});toast('PDF share sheet khul gaya — PDF viewer se Print kar sakte ho ✓');}
   catch(e){toast('Share nahi hua: '+(e.message||e));}
   return;
  }
- await renderPdfPaper($('#printArea'));logExport('print').catch(()=>{});window.print();toast('Print dialog khul gaya — Save as PDF bhi yahin se hoga ✓');}
+ /* Web / WebView: window.print() WebView me kuch nahi karta — asli PDF banao, phir share/download se Print karo */
+ const blob=await getPdfBlob();if(!blob)return;
+ const r=await sharePdfFile(blob,pdfFileName());
+ if(r==='shared'){await logExport('print').catch(()=>{});toast('PDF share sheet khul gaya — PDF viewer se Print kar sakte ho ✓');return;}
+ if(r==='cancelled'){return;}
+ if(triggerDownload(blob,pdfFileName())){await logExport('print').catch(()=>{});toast('PDF download ho raha hai — use khol ke Print karo ✓');return;}
+ toast('Print nahi ho paya — Share ya Download try karo');}
 function fitPdf(){const w=$('#pdfWrap');const pp=$('#pdfPaper');if(!w||!pp)return;const s=Math.min(1,w.clientWidth/830);pp.style.transform=s<1?('scale('+s+')'):'';pp.style.transformOrigin='top left';w.style.height=s<1?((pp.offsetHeight*s+12)+'px'):'';}
 window.addEventListener('resize',()=>{if(state.view==='pdf')fitPdf();});
 function paperMetaChanged(){const g=id=>{const el=document.getElementById(id);return el?el.value:'';};
@@ -1866,26 +1875,35 @@ function paperMetaChanged(){const g=id=>{const el=document.getElementById(id);re
 function clearPaperMeta(){['pmTitle','pmExam','pmDate','pmTime','pmMarks'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});paperMetaChanged();}
 async function downloadPdf(){const list=selectedOrdered();if(!list.length)return toast('Pehle questions select karo');
  if(isNativeApp()){
-  toast('PDF ban raha hai… thoda wait karo');
-  const blob=await paperToPdfBlob();
-  if(!blob){toast('PDF engine load nahi hua — Chrome me kholo aur Download karo');return;}
+  const blob=await getPdfBlob();if(!blob)return;
   try{await nativeSaveFile(blob,pdfFileName());await logExport('download').catch(()=>{});toast('PDF save ho gaya ✓ — Documents/BijliManager/ me milega');}
-  catch(e){toast('Save nahi hua: '+(e.message||e));}
+  catch(e){
+   try{await nativeShareFile(blob,pdfFileName());toast('Save nahi hua — Share sheet khol diya, wahan se Save karo');}
+   catch(e2){toast('Save nahi hua: '+(e.message||e));}
+  }
   return;
  }
- /* Vector text PDF: html2canvas (image PDF, blur) hata diya. Print dialog -> "Save as PDF" */
- toast('Print dialog me "Save as PDF" chuno — sharp vector PDF milega ✓');await printPdf();}
+ /* Web / WebView: asli PDF blob banao aur download karo (window.print() WebView me kaam nahi karta) */
+ const blob=await getPdfBlob();if(!blob)return;
+ if(triggerDownload(blob,pdfFileName())){await logExport('download').catch(()=>{});toast('PDF download ho raha hai ✓');return;}
+ const r=await sharePdfFile(blob,pdfFileName());
+ if(r==='shared'){await logExport('download').catch(()=>{});toast('Download nahi hua — Share sheet khol diya, wahan se Save karo ✓');return;}
+ if(r==='cancelled'){return;}
+ toast('Download nahi ho paya — Share try karo');}
 async function sharePdf(){const list=selectedOrdered();if(!list.length)return toast('Pehle questions select karo');
  if(isNativeApp()){
-  toast('PDF ban raha hai… thoda wait karo');
-  const blob=await paperToPdfBlob();
-  if(!blob){toast('PDF engine load nahi hua — Chrome me kholo aur Share karo');return;}
+  const blob=await getPdfBlob();if(!blob)return;
   try{await nativeShareFile(blob,pdfFileName());await logExport('share').catch(()=>{});toast('Share sheet khul gaya ✓');}
   catch(e){toast('Share nahi hua: '+(e.message||e));}
   return;
  }
- if(navigator.share){try{await navigator.share({title:'PCB MCQ Studio',text:`${list.length} MCQs — ${pdfFileName()}`});await logExport('share');toast('Share ho gaya ✓');}catch(e){toast('Share cancel hua — Download karke share karo.');}}
- else{toast('Is browser me direct share nahi hai — Download karke share karo.');downloadPdf();}}
+ /* Web / WebView: asli PDF FILE share karo (pehle sirf text share hota tha — PDF nahi milta tha) */
+ const blob=await getPdfBlob();if(!blob)return;
+ const r=await sharePdfFile(blob,pdfFileName());
+ if(r==='shared'){await logExport('share').catch(()=>{});toast('Share ho gaya ✓');return;}
+ if(r==='cancelled'){return;}
+ if(triggerDownload(blob,pdfFileName())){await logExport('share').catch(()=>{});toast('Direct share nahi hai — PDF download kar diya, use share karo ✓');return;}
+ toast('Share nahi ho paya — Download karke share karo');}
 /* ================= CBT MODE — Computer Based Test (NEET style) ================= */
 /* state.cbt = active session; state.cbtPhase = 'setup' | 'start' | 'exam' | 'result' | 'results' */
 /* Results -> IndexedDB store 'cbtResults'; active test -> localStorage 'pcb_cbt_active' (resume). */
