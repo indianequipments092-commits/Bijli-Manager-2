@@ -2976,7 +2976,7 @@ const AI_CHAT_PROVIDERS=[
   url:()=>'https://api.groq.com/openai/v1/chat/completions',
   headers:k=>({'Content-Type':'application/json','Authorization':'Bearer '+k}),
   models:['openai/gpt-oss-120b','openai/gpt-oss-20b'], /* 2026-11-28: 120b ki limit khatam ho to 20b try karo — Groq ki free limit har model ki alag hai (120b: 200K tokens/day; 20b ki alag 200K/day) */
-  body:(sys,msgs,model)=>({model:model||'openai/gpt-oss-120b',messages:[{role:'system',content:sys},...msgs.map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))],max_tokens:2048}),
+  body:(sys,msgs,model)=>({model:model||'openai/gpt-oss-120b',messages:[{role:'system',content:sys},...msgs.map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))],max_completion_tokens:2048,reasoning_effort:'low'}), /* 2026-11-28: gpt-oss reasoning model hai — reasoning tokens bhi isi budget se katte hain; max_tokens ki jagah max_completion_tokens + reasoning_effort low, warna chhota budget khali content deta hai (HTTP 200, content '' , finish_reason length) */
   parse:j=>{try{return ((j.choices||[])[0].message||{}).content||'';}catch(e){return '';}},
   truncated:j=>{try{return ((j.choices||[])[0]||{}).finish_reason==='length';}catch(e){return false;}}},
  {id:'openrouter',label:'OpenRouter',free:true,
@@ -3035,7 +3035,9 @@ function aiContextText(m){
 /* 2026-11-28: timeout + tiny-test + 429 cooldown. Pehle fetch pe koi timeout nahi tha — atka hua
    request hamesha ke liye latka rehta tha (isliye test/chat 'bahot der' lagta tha).
    2026-11-28: p.models ho to har model ek ke baad ek try hota hai (Groq: 120b fail -> 20b,
-   kyunki Groq ki limit har model ki alag hai). */
+   kyunki Groq ki limit har model ki alag hai).
+   2026-11-28: tiny test 8 -> 256 tokens + Groq reasoning_effort low (gpt-oss reasoning model
+   8 token me sirf sochta hai, content khali aata hai — Test Keys 'fail (empty)' dikhata tha). */
 async function aiCallProvider(p,key,sys,msgs,opts){
  opts=opts||{};const timeoutMs=opts.timeoutMs||20000;
  const models=p.models||[null];
@@ -3046,7 +3048,7 @@ async function aiCallProvider(p,key,sys,msgs,opts){
    const to=setTimeout(()=>{try{ctl&&ctl.abort();}catch(e){}},timeoutMs);
    try{
     const body=p.body(sys,msgs,model);
-    if(opts.tiny){if(body.generationConfig)body.generationConfig.maxOutputTokens=8;if(body.max_tokens!==undefined)body.max_tokens=8;}
+    if(opts.tiny){if(body.generationConfig)body.generationConfig.maxOutputTokens=256;if(body.max_tokens!==undefined)body.max_tokens=256;if(body.max_completion_tokens!==undefined)body.max_completion_tokens=256;if(body.model&&String(body.model).indexOf('gpt-oss')>=0)body.reasoning_effort='low';} /* 2026-11-28: tiny 8 -> 256 — gpt-oss 8 token me sirf sochta hai, content khali aata hai (Test Keys me 'fail (empty)'); sab providers ko 256, Groq ko reasoning low. Phir bhi khali aaye to Test Keys use key-OK manti hai (neeche failLine 'empty'). */
     const res=await fetch(p.url(key),{method:'POST',headers:p.headers(key),body:JSON.stringify(body),signal:ctl?ctl.signal:undefined});
     if(res.status===503&&attempt===0){await new Promise(r=>setTimeout(r,1500));continue;}
     if(!res.ok){lastErr={ok:false,status:res.status};break;}
@@ -3434,6 +3436,7 @@ async function aiTestKeys(){
    if(err==='timeout')return '• '+label+' key '+(i+1)+': ❌ fail (time out — net slow hai)';
    if(err===400||err===401||err===403)return '• '+label+' key '+(i+1)+': ❌ fail ('+err+' — key galat ya band hai)';
    if(err===404)return '• '+label+' key '+(i+1)+': ❌ fail (404 — model nahi mila)';
+   if(err==='empty')return '• '+label+' key '+(i+1)+': ✅ kaam kar rahi hai (test jawab khali aaya — key + model thik hai, HTTP 200 mila)'; /* 2026-11-28: HTTP 200 + khali content = key valid hai, model ne text nahi diya (reasoning ne budget kha liya). Ye key ki galti nahi hai, isliye ✅. Chat me khali jawab abhi bhi fail hi mana jata hai (aiChatAsk), kyunki wahan text chahiye. */
    return '• '+label+' key '+(i+1)+': ❌ fail'+(err?' ('+err+')':'');
   };
   const testOne=async(p)=>{
