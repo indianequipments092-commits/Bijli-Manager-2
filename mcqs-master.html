@@ -2966,7 +2966,7 @@ function viewHelp(c){setTitle('Help / About','PCB MCQ STUDIO v1.0 — kaise use 
 const AI_KEYS_LS='pcb_ai_keys';
 const AI_CHAT_PROVIDERS=[
  {id:'gemini',label:'Gemini',free:true,
-  url:k=>'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+encodeURIComponent(k),
+  url:k=>'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key='+encodeURIComponent(k), /* 2026-11-28: 3.8-flash free tier sirf 20/day + 5 RPM (isliye 429); 3.5-flash-lite free tier 500/day + 10 RPM */
   headers:()=>({'Content-Type':'application/json'}),
   body:(sys,msgs)=>({contents:msgs.map(m=>({role:m.role==='ai'?'model':'user',parts:[{text:m.text}]})),systemInstruction:{parts:[{text:sys}]},generationConfig:{maxOutputTokens:2048}}),
   parse:j=>{try{return ((j.candidates||[])[0].content.parts||[]).map(p=>p.text||'').join('');}catch(e){return '';}},
@@ -3030,18 +3030,37 @@ function aiContextText(m){
  const sol=m.solution?stripHtml(m.solution).replace(/\s+/g,' ').trim():'';
  return 'Question: '+q+'\nOptions: '+opts+'\nCorrect answer: ('+ans+')\n'+(sol?'Official solution: '+sol+'\n':'')+'Chapter: '+(chapName(m.chapterId)||'')+' • Subject: '+(subjName(m.subjectId)||'')+' • Std: '+(stdName(m.standardId)||'');
 }
-async function aiCallProvider(p,key,sys,msgs){
+/* 2026-11-28: timeout + tiny-test + 429 cooldown. Pehle fetch pe koi timeout nahi tha — atka hua
+   request hamesha ke liye latka rehta tha (isliye test/chat 'bahot der' lagta tha). */
+async function aiCallProvider(p,key,sys,msgs,opts){
+ opts=opts||{};const timeoutMs=opts.timeoutMs||20000;
  for(let attempt=0;attempt<2;attempt++){
-  const res=await fetch(p.url(key),{method:'POST',headers:p.headers(key),body:JSON.stringify(p.body(sys,msgs))});
-  if(res.status===503&&attempt===0){await new Promise(r=>setTimeout(r,1500));continue;}
-  if(!res.ok)return {ok:false,status:res.status};
-  const j=await res.json();
-  const text=(p.parse(j)||'').trim();
-  const trunc=!!(p.truncated&&p.truncated(j));
-  return text?{ok:true,text:text,truncated:trunc}:{ok:false,status:'empty'};
+  const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+  const to=setTimeout(()=>{try{ctl&&ctl.abort();}catch(e){}},timeoutMs);
+  try{
+   const body=p.body(sys,msgs);
+   if(opts.tiny){if(body.generationConfig)body.generationConfig.maxOutputTokens=8;if(body.max_tokens!==undefined)body.max_tokens=8;}
+   const res=await fetch(p.url(key),{method:'POST',headers:p.headers(key),body:JSON.stringify(body),signal:ctl?ctl.signal:undefined});
+   if(res.status===503&&attempt===0){await new Promise(r=>setTimeout(r,1500));continue;}
+   if(!res.ok)return {ok:false,status:res.status};
+   const j=await res.json();
+   const text=(p.parse(j)||'').trim();
+   const trunc=!!(p.truncated&&p.truncated(j));
+   return text?{ok:true,text:text,truncated:trunc}:{ok:false,status:'empty'};
+  }catch(e){
+   if(e&&e.name==='AbortError')return {ok:false,status:'timeout'};
+   throw e;
+  }finally{clearTimeout(to);}
  }
  return {ok:false,status:503};
 }
+/* 429 cooldown: jo key 429 de chuki hai use 60 sec tak dobara try mat karo — warna har sawal
+   pehle 5 mari hui Gemini keys pe time waste karta hai, phir Groq pe jata hai. */
+const aiCoolUntil={};
+function aiCoolId(p,k){return p.id+'|'+String(k).slice(0,10);}
+function aiIsCool(p,k){return (aiCoolUntil[aiCoolId(p,k)]||0)>Date.now();}
+function aiMarkCool(p,k,ms){aiCoolUntil[aiCoolId(p,k)]=Date.now()+(ms||60000);}
+window.aiCoolReset=()=>{for(const k in aiCoolUntil)delete aiCoolUntil[k];}; /* tests ke liye: scenarios ke beech cooldown reset */
 async function aiChatAsk(mcqId,userText,histMsgs){
  const m=state.mcqs.find(x=>x.id===mcqId); if(!m)return {ok:false,error:'Question nahi mila'};
  const keys=aiKeys();
@@ -3052,8 +3071,10 @@ async function aiChatAsk(mcqId,userText,histMsgs){
  for(const p of AI_CHAT_PROVIDERS){
   const ks=(keys[p.id]||[]).filter(k=>k&&String(k).trim());
   for(const k of ks){
+   if(aiIsCool(p,String(k).trim()))continue;
    try{
     const r=await aiCallProvider(p,String(k).trim(),sys,msgs);
+    if(r.status===429)aiMarkCool(p,String(k).trim(),60000);
     if(r.ok){
      let text=r.text,stillTrunc=!!r.truncated;
      if(r.truncated){
@@ -3067,7 +3088,8 @@ async function aiChatAsk(mcqId,userText,histMsgs){
    }catch(e){tried.push(p.label+' (network)');}
   }
  }
- return {ok:false,error:tried.length?'Sab providers fail ho gaye: '+tried.join(', '):'Koi API key nahi dali — Settings → 🤖 AI Chat me key dalo (Gemini free hai).'};
+ const hint429=tried.join(',').indexOf('429')>=0?' (429 matlab limit/quota khatam — Gemini free: roz sirf 20 sawal, isliye model Flash-Lite hai; kal subah phir chalega)':'';
+ return {ok:false,error:tried.length?'Sab providers fail ho gaye: '+tried.join(', ')+hint429:'Koi API key nahi dali — Settings → 🤖 AI Chat me key dalo (Gemini free hai).'};
 }
 const AI_CHIPS=[
  {t:'Step-by-step samjhao',q:'Is sawal ko step-by-step samjhao. Sahi jawab kyun sahi hai, aur baaki options galat kyun hain — ye bhi batao.'},
@@ -3281,21 +3303,38 @@ async function aiSend(text,auto,skipPush){
  aiRenderMsgs();
 }
 function aiSendFromInput(){const i=document.getElementById('aiChatText');if(i)aiSend(i.value);}
+/* 2026-11-28: Test Keys ab PARALLEL + turant feedback. Pehle 6 providers ek ke baad ek, poori
+   2048-token call se check hote the — isliye result aane me bahot der lagti thi aur button
+   'kaam nahi karta' lagta tha. Ab: dabate hi 'Testing…' dikhta hai, sab providers ek saath,
+   har check chhota (8 tokens) aur 10 sec timeout. */
+let aiTesting=false;
 async function aiTestKeys(){
- if(document.getElementById('aiKeyList_gemini'))aiSaveKeysFromForm();
- const keys=aiKeys();const st=document.getElementById('aiKeyStatus');
- const lines=[];
- for(const p of AI_CHAT_PROVIDERS){
-  const ks=(keys[p.id]||[]).filter(k=>k&&String(k).trim());
-  if(!ks.length){lines.push('• '+p.label+': key nahi dali');continue;}
-  let ok=false,err='';
-  for(const k of ks){
-   try{const r=await aiCallProvider(p,String(k).trim(),'You are a helpful assistant.',[{role:'user',text:'Reply with just: OK'}]);if(r.ok){ok=true;break;}err=' ('+(r.status||'?')+')';}catch(e){err=' (network)';}
-  }
-  lines.push('• '+p.label+': '+(ok?'✅ kaam kar rahi hai':'❌ fail'+err));
- }
- if(st)st.innerHTML=lines.join('<br>');
- toast('Key test ho gaya — neeche dekho');
+ if(aiTesting)return;aiTesting=true;
+ try{
+  if(document.getElementById('aiKeyList_gemini'))aiSaveKeysFromForm();
+  const keys=aiKeys();const st=document.getElementById('aiKeyStatus');
+  if(st)st.innerHTML='🧪 Testing… har provider ek saath check ho raha hai, 2-3 second rukho…';
+  const testOne=async(p)=>{
+   const ks=(keys[p.id]||[]).filter(k=>k&&String(k).trim());
+   if(!ks.length)return '• '+p.label+': key nahi dali';
+   let err='';
+   for(const k of ks){
+    try{
+     const r=await aiCallProvider(p,String(k).trim(),'You are a helpful assistant.',[{role:'user',text:'Reply with just: OK'}],{tiny:true,timeoutMs:10000});
+     if(r.ok)return '• '+p.label+': ✅ kaam kar rahi hai';
+     err=r.status;
+    }catch(e){err='network';}
+   }
+   if(err===429)return '• '+p.label+': ❌ fail (429 — limit/quota khatam, thodi der baad try karo)';
+   if(err==='timeout')return '• '+p.label+': ❌ fail (time out — net slow hai)';
+   if(err===400||err===401||err===403)return '• '+p.label+': ❌ fail ('+err+' — key galat ya band hai)';
+   if(err===404)return '• '+p.label+': ❌ fail (404 — model nahi mila)';
+   return '• '+p.label+': ❌ fail'+(err?' ('+err+')':'');
+  };
+  const lines=await Promise.all(AI_CHAT_PROVIDERS.map(testOne));
+  if(st)st.innerHTML=lines.join('<br>');
+  toast('Key test ho gaya — neeche dekho');
+ }finally{aiTesting=false;}
 }
 /* jsdom tests + debugging: top-level consts don't land on window, so expose them */
 window.AI_CHAT_PROVIDERS=AI_CHAT_PROVIDERS;
