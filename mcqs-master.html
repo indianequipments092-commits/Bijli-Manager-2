@@ -2974,7 +2974,8 @@ const AI_CHAT_PROVIDERS=[
  {id:'groq',label:'Groq',free:true,
   url:()=>'https://api.groq.com/openai/v1/chat/completions',
   headers:k=>({'Content-Type':'application/json','Authorization':'Bearer '+k}),
-  body:(sys,msgs)=>({model:'openai/gpt-oss-120b',messages:[{role:'system',content:sys},...msgs.map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))],max_tokens:2048}),
+  models:['openai/gpt-oss-120b','openai/gpt-oss-20b'], /* 2026-11-28: 120b ki limit khatam ho to 20b try karo — Groq ki free limit har model ki alag hai (120b: 200K tokens/day; 20b ki alag 200K/day) */
+  body:(sys,msgs,model)=>({model:model||'openai/gpt-oss-120b',messages:[{role:'system',content:sys},...msgs.map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))],max_tokens:2048}),
   parse:j=>{try{return ((j.choices||[])[0].message||{}).content||'';}catch(e){return '';}},
   truncated:j=>{try{return ((j.choices||[])[0]||{}).finish_reason==='length';}catch(e){return false;}}},
  {id:'openrouter',label:'OpenRouter',free:true,
@@ -3031,28 +3032,35 @@ function aiContextText(m){
  return 'Question: '+q+'\nOptions: '+opts+'\nCorrect answer: ('+ans+')\n'+(sol?'Official solution: '+sol+'\n':'')+'Chapter: '+(chapName(m.chapterId)||'')+' • Subject: '+(subjName(m.subjectId)||'')+' • Std: '+(stdName(m.standardId)||'');
 }
 /* 2026-11-28: timeout + tiny-test + 429 cooldown. Pehle fetch pe koi timeout nahi tha — atka hua
-   request hamesha ke liye latka rehta tha (isliye test/chat 'bahot der' lagta tha). */
+   request hamesha ke liye latka rehta tha (isliye test/chat 'bahot der' lagta tha).
+   2026-11-28: p.models ho to har model ek ke baad ek try hota hai (Groq: 120b fail -> 20b,
+   kyunki Groq ki limit har model ki alag hai). */
 async function aiCallProvider(p,key,sys,msgs,opts){
  opts=opts||{};const timeoutMs=opts.timeoutMs||20000;
- for(let attempt=0;attempt<2;attempt++){
-  const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
-  const to=setTimeout(()=>{try{ctl&&ctl.abort();}catch(e){}},timeoutMs);
-  try{
-   const body=p.body(sys,msgs);
-   if(opts.tiny){if(body.generationConfig)body.generationConfig.maxOutputTokens=8;if(body.max_tokens!==undefined)body.max_tokens=8;}
-   const res=await fetch(p.url(key),{method:'POST',headers:p.headers(key),body:JSON.stringify(body),signal:ctl?ctl.signal:undefined});
-   if(res.status===503&&attempt===0){await new Promise(r=>setTimeout(r,1500));continue;}
-   if(!res.ok)return {ok:false,status:res.status};
-   const j=await res.json();
-   const text=(p.parse(j)||'').trim();
-   const trunc=!!(p.truncated&&p.truncated(j));
-   return text?{ok:true,text:text,truncated:trunc}:{ok:false,status:'empty'};
-  }catch(e){
-   if(e&&e.name==='AbortError')return {ok:false,status:'timeout'};
-   throw e;
-  }finally{clearTimeout(to);}
+ const models=p.models||[null];
+ let lastErr={ok:false,status:'empty'};
+ for(const model of models){
+  for(let attempt=0;attempt<2;attempt++){
+   const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+   const to=setTimeout(()=>{try{ctl&&ctl.abort();}catch(e){}},timeoutMs);
+   try{
+    const body=p.body(sys,msgs,model);
+    if(opts.tiny){if(body.generationConfig)body.generationConfig.maxOutputTokens=8;if(body.max_tokens!==undefined)body.max_tokens=8;}
+    const res=await fetch(p.url(key),{method:'POST',headers:p.headers(key),body:JSON.stringify(body),signal:ctl?ctl.signal:undefined});
+    if(res.status===503&&attempt===0){await new Promise(r=>setTimeout(r,1500));continue;}
+    if(!res.ok){lastErr={ok:false,status:res.status};break;}
+    const j=await res.json();
+    const text=(p.parse(j)||'').trim();
+    const trunc=!!(p.truncated&&p.truncated(j));
+    if(text)return {ok:true,text:text,truncated:trunc};
+    lastErr={ok:false,status:'empty'};break;
+   }catch(e){
+    if(e&&e.name==='AbortError'){lastErr={ok:false,status:'timeout'};break;}
+    throw e;
+   }finally{clearTimeout(to);}
+  }
  }
- return {ok:false,status:503};
+ return lastErr;
 }
 /* 429 cooldown: jo key 429 de chuki hai use 60 sec tak dobara try mat karo — warna har sawal
    pehle 5 mari hui Gemini keys pe time waste karta hai, phir Groq pe jata hai. */
@@ -3306,7 +3314,9 @@ function aiSendFromInput(){const i=document.getElementById('aiChatText');if(i)ai
 /* 2026-11-28: Test Keys ab PARALLEL + turant feedback. Pehle 6 providers ek ke baad ek, poori
    2048-token call se check hote the — isliye result aane me bahot der lagti thi aur button
    'kaam nahi karta' lagta tha. Ab: dabate hi 'Testing…' dikhta hai, sab providers ek saath,
-   har check chhota (8 tokens) aur 10 sec timeout. */
+   har check chhota (8 tokens) aur 10 sec timeout.
+   2026-11-28 (Harry): jo key dali hai SABHI ka status dikhna chahiye — ek provider ki
+   2+ keys hon to har key ki alag line (key 1, key 2...), sirf pehli safal key nahi. */
 let aiTesting=false;
 async function aiTestKeys(){
  if(aiTesting)return;aiTesting=true;
@@ -3314,24 +3324,30 @@ async function aiTestKeys(){
   if(document.getElementById('aiKeyList_gemini'))aiSaveKeysFromForm();
   const keys=aiKeys();const st=document.getElementById('aiKeyStatus');
   if(st)st.innerHTML='🧪 Testing… har provider ek saath check ho raha hai, 2-3 second rukho…';
+  const failLine=(label,i,err)=>{
+   if(err===429)return '• '+label+' key '+(i+1)+': ❌ fail (429 — limit/quota khatam, thodi der baad try karo)';
+   if(err==='timeout')return '• '+label+' key '+(i+1)+': ❌ fail (time out — net slow hai)';
+   if(err===400||err===401||err===403)return '• '+label+' key '+(i+1)+': ❌ fail ('+err+' — key galat ya band hai)';
+   if(err===404)return '• '+label+' key '+(i+1)+': ❌ fail (404 — model nahi mila)';
+   return '• '+label+' key '+(i+1)+': ❌ fail'+(err?' ('+err+')':'');
+  };
   const testOne=async(p)=>{
    const ks=(keys[p.id]||[]).filter(k=>k&&String(k).trim());
-   if(!ks.length)return '• '+p.label+': key nahi dali';
-   let err='';
-   for(const k of ks){
+   if(!ks.length)return ['• '+p.label+': key nahi dali'];
+   const out=[];
+   for(let i=0;i<ks.length;i++){
+    let err='';
     try{
-     const r=await aiCallProvider(p,String(k).trim(),'You are a helpful assistant.',[{role:'user',text:'Reply with just: OK'}],{tiny:true,timeoutMs:10000});
-     if(r.ok)return '• '+p.label+': ✅ kaam kar rahi hai';
+     const r=await aiCallProvider(p,String(ks[i]).trim(),'You are a helpful assistant.',[{role:'user',text:'Reply with just: OK'}],{tiny:true,timeoutMs:10000});
+     if(r.ok){out.push('• '+p.label+' key '+(i+1)+': ✅ kaam kar rahi hai');continue;}
      err=r.status;
     }catch(e){err='network';}
+    out.push(failLine(p.label,i,err));
    }
-   if(err===429)return '• '+p.label+': ❌ fail (429 — limit/quota khatam, thodi der baad try karo)';
-   if(err==='timeout')return '• '+p.label+': ❌ fail (time out — net slow hai)';
-   if(err===400||err===401||err===403)return '• '+p.label+': ❌ fail ('+err+' — key galat ya band hai)';
-   if(err===404)return '• '+p.label+': ❌ fail (404 — model nahi mila)';
-   return '• '+p.label+': ❌ fail'+(err?' ('+err+')':'');
+   return out;
   };
-  const lines=await Promise.all(AI_CHAT_PROVIDERS.map(testOne));
+  const nested=await Promise.all(AI_CHAT_PROVIDERS.map(testOne));
+  const lines=[].concat.apply([],nested);
   if(st)st.innerHTML=lines.join('<br>');
   toast('Key test ho gaya — neeche dekho');
  }finally{aiTesting=false;}
