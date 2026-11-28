@@ -2945,7 +2945,8 @@ function viewSettings(c){setTitle('Application Settings','Language, autosave, de
  <div class="card" style="max-width:640px;margin-top:14px"><h3>🤖 AI Chat — API Keys</h3>
  <p class="small muted">AI Chat ke liye API key chahiye. <b>Free wali pehle lo</b> — Gemini, Groq, OpenRouter, Mistral free hain. Har provider me <b>jitni marzi keys</b> daal sakte ho — neeche <b>➕ Add New API</b> dabao, har key ka apna dabba banega. Ek ki limit khatam ho to dusri apne aap chalegi. Order: Gemini → Groq → OpenRouter → Mistral → OpenAI → Claude. Key kisi ko mat bhejo — ye password jaisi hoti hai, sirf is device me save hoti hai, backup me nahi jati.</p>
  ${AI_CHAT_PROVIDERS.map(p=>{const ks=aiKeys()[p.id]||[];const fields=ks.length?ks:[''];return `<label>${p.label} ${p.free?'(FREE)':'(PAID)'} — key${p.id==='gemini'?' • aistudio.google.com/apikey':p.id==='groq'?' • console.groq.com/keys':p.id==='openrouter'?' • openrouter.ai/keys':p.id==='mistral'?' • console.mistral.ai':p.id==='openai'?' • platform.openai.com/api-keys':' • platform.claude.com/settings/keys'}</label><div id="aiKeyList_${p.id}">${fields.map(k=>aiKeyFieldHtml(p.id,k)).join('')}</div><button type="button" class="btn outline small" style="margin:2px 0 10px" onclick="aiAddKeyField('${p.id}')">➕ Add New API</button>`;}).join('')}
- <div class="row" style="margin-top:10px"><button class="btn" onclick="aiSaveKeysFromForm();toast('AI keys save ho gayi ✓')">💾 Save AI Keys</button><button class="btn outline" onclick="aiTestKeys()">🧪 Test Keys</button></div>
+ <div class="row" style="margin-top:10px"><button class="btn" onclick="aiSaveKeysFromForm();toast('AI keys save ho gayi ✓')">💾 Save AI Keys</button><button class="btn outline" onclick="aiTestKeys()">🧪 Test Keys</button><button class="btn outline" onclick="openAiSeq()">⚙️ Manage Sequence</button></div>
+ <p class="small muted" id="aiSeqLine" style="margin-top:8px">${aiSeqLineText()}</p>
  <p class="small muted" id="aiKeyStatus" style="margin-top:10px;line-height:1.8"></p></div>`;}
 async function saveAppSettings(){Object.assign(state.settings,{institute:$('#stInst').value,academicYear:$('#stYear').value,language:$('#stLang').value,defaultDifficulty:$('#stDiff').value,perPage:+$('#stPer').value||20,autosave:$('#stAuto').checked});if(document.getElementById('aiKeyList_gemini'))aiSaveKeysFromForm();await saveSettings();toast('Settings save ho gaye ✓');}
 async function viewStorage(c){setTitle('Storage Information','IndexedDB — kitna data hai, kahan hai');let est={usage:0,quota:0};try{est=await navigator.storage.estimate();}catch(e){}
@@ -3006,6 +3007,71 @@ const AI_CHAT_PROVIDERS=[
 ];
 function aiKeys(){try{return JSON.parse(localStorage.getItem(AI_KEYS_LS)||'{}')||{};}catch(e){return {};}}
 function aiSaveKeys(o){try{localStorage.setItem(AI_KEYS_LS,JSON.stringify(o));}catch(e){}}
+/* ---------- Manage Sequence (Harry 28 Nov 2026): Test Keys ke bagal me "⚙️ Manage Sequence".
+   Kaunsi AI pehle try ho, kaunsi band ho — order + ON/OFF yahan se manage hota hai, aur chat
+   (aiChatAsk + aiChatAskMain) isi order me fallback karti hai. Status + last-used AI bhi
+   yahin dikhta hai: green = chal rahi hai, red = limit/error, grey = key nahi / test nahi hua.
+   Save: localStorage 'pcb_ai_seq' {order:[ids],off:[ids]}; status 'pcb_ai_status'; last 'pcb_ai_last'. */
+const AI_SEQ_LS='pcb_ai_seq',AI_STATUS_LS='pcb_ai_status',AI_LAST_LS='pcb_ai_last';
+const AI_SEQ_DEFAULT=()=>AI_CHAT_PROVIDERS.map(p=>p.id);
+function aiSeq(){
+ let o={};try{o=JSON.parse(localStorage.getItem(AI_SEQ_LS)||'{}')||{};}catch(e){o={};}
+ const def=AI_SEQ_DEFAULT();
+ const order=(Array.isArray(o.order)?o.order:[]).filter(id=>def.indexOf(id)>=0);
+ def.forEach(id=>{if(order.indexOf(id)<0)order.push(id);});
+ const off=(Array.isArray(o.off)?o.off:[]).filter(id=>def.indexOf(id)>=0);
+ return {order:order,off:off};
+}
+function aiSaveSeq(o){try{localStorage.setItem(AI_SEQ_LS,JSON.stringify({order:o.order,off:o.off}));}catch(e){}}
+function aiSeqProviders(){const s=aiSeq();return s.order.filter(id=>s.off.indexOf(id)<0).map(id=>AI_CHAT_PROVIDERS.find(p=>p.id===id)).filter(Boolean);}
+function aiStatusGet(){try{return JSON.parse(localStorage.getItem(AI_STATUS_LS)||'{}')||{};}catch(e){return {};}}
+function aiStatusSet(id,st,msg){try{const o=aiStatusGet();o[id]={st:st,msg:msg||'',ts:Date.now()};localStorage.setItem(AI_STATUS_LS,JSON.stringify(o));}catch(e){}}
+function aiLastGet(){try{return JSON.parse(localStorage.getItem(AI_LAST_LS)||'{}')||null;}catch(e){return null;}}
+function aiLastSet(provider,keyNo,reason){try{localStorage.setItem(AI_LAST_LS,JSON.stringify({provider:provider,key:keyNo,reason:reason,ts:Date.now()}));}catch(e){}}
+let aiSeqDraft=null;
+function aiSeqDot(id){
+ const s=(aiStatusGet()[id]||{}).st||'none';
+ if(s==='ok')return '🟢';
+ if(s==='limit'||s==='err')return '🔴';
+ return '⚪';
+}
+function aiSeqStatusText(id){
+ const s=aiStatusGet()[id]||{};
+ if(s.st==='ok')return 'chal rahi hai';
+ if(s.st==='limit')return 'limit khatam (429)';
+ if(s.st==='err')return s.msg||'fail';
+ return 'key nahi / test nahi hua';
+}
+function aiSeqHtml(){
+ const d=aiSeqDraft||aiSeq();
+ const keys=aiKeys();
+ const last=aiLastGet();
+ const rows=d.order.map((id,i)=>{
+  const p=AI_CHAT_PROVIDERS.find(x=>x.id===id);
+  const off=d.off.indexOf(id)>=0;
+  const nk=(keys[id]||[]).length;
+  return '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line);align-items:center">'
+  +'<span style="font-size:18px">'+aiSeqDot(id)+'</span>'
+  +'<div style="flex:1;min-width:0"><b>'+(i+1)+'. '+p.label+'</b> <span class="small muted">'+(p.free?'FREE':'PAID')+' • '+nk+' key'+(nk===1?'':'s')+' • '+aiSeqStatusText(id)+'</span>'+(off?'<div class="small" style="color:#dc2626">⏸️ Band hai — chat me try nahi hogi</div>':'')+'</div>'
+  +'<button class="btn outline small" '+(i===0?'disabled':'')+' onclick="aiSeqMove(\''+id+'\',-1)">↑</button>'
+  +'<button class="btn outline small" '+(i===d.order.length-1?'disabled':'')+' onclick="aiSeqMove(\''+id+'\',1)">↓</button>'
+  +'<button class="btn small" style="'+(off?'':'background:#16a34a;color:#fff')+'" onclick="aiSeqToggle(\''+id+'\')">'+(off?'▶️ On karo':'✅ On hai')+'</button>'
+  +'</div>';
+ }).join('');
+ const lastHtml=last?('<div class="card" style="margin-bottom:12px;background:#f0fdf4"><b>🤖 Abhi ka AI: '+esc(last.provider)+' (key '+last.key+')</b><div class="small" style="margin-top:4px">'+esc(last.reason||'')+'</div><div class="small muted">'+new Date(last.ts).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+'</div></div>'):('<div class="card" style="margin-bottom:12px"><b>🤖 Abhi ka AI: —</b><div class="small muted">Abhi tak koi chat nahi hui — pehli chat ke baad yahan dikhega ki kaunsi AI kyun use hui.</div></div>');
+ return '<h3>⚙️ Manage Sequence — AI ka order</h3>'
+ +'<p class="small muted">Chat isi order me AI try karti hai — upar wali pehle. Limit khatam ho to agli apne aap chalti hai. 🟢 = chal rahi hai, 🔴 = limit/error, ⚪ = key nahi / test nahi hua. Status Test Keys ya chat ke baad update hota hai.</p>'
+ +lastHtml+rows
+ +'<div class="row" style="margin-top:14px"><button class="btn" onclick="aiSeqSave()">💾 Save Sequence</button><button class="btn outline" onclick="aiSeqReset()">↺ Default order</button><button class="btn outline" onclick="closeModal()">Close</button></div>';
+}
+function openAiSeq(){aiSeqDraft=aiSeq();openModal(aiSeqHtml());}
+function aiSeqRefresh(){const b=document.getElementById('modalBox');if(b)b.innerHTML=aiSeqHtml();}
+function aiSeqMove(id,dir){if(!aiSeqDraft)return;const i=aiSeqDraft.order.indexOf(id);const j=i+dir;if(i<0||j<0||j>=aiSeqDraft.order.length)return;const t=aiSeqDraft.order[i];aiSeqDraft.order[i]=aiSeqDraft.order[j];aiSeqDraft.order[j]=t;aiSeqRefresh();}
+function aiSeqToggle(id){if(!aiSeqDraft)return;const i=aiSeqDraft.off.indexOf(id);if(i>=0)aiSeqDraft.off.splice(i,1);else aiSeqDraft.off.push(id);aiSeqRefresh();}
+function aiSeqSave(){if(!aiSeqDraft)return;aiSaveSeq(aiSeqDraft);closeModal();toast('Sequence save ho gaya ✓ — agli chat se naya order chalega');const l=document.getElementById('aiSeqLine');if(l)l.textContent=aiSeqLineText();}
+function aiSeqReset(){aiSeqDraft={order:AI_SEQ_DEFAULT(),off:[]};aiSeqRefresh();}
+function aiSeqLineText(){const s=aiSeq();const on=s.order.filter(id=>s.off.indexOf(id)<0).map(id=>{const p=AI_CHAT_PROVIDERS.find(x=>x.id===id);return p?p.label:id;});const off=s.order.filter(id=>s.off.indexOf(id)>=0).map(id=>{const p=AI_CHAT_PROVIDERS.find(x=>x.id===id);return p?p.label:id;});return 'Sequence: '+on.join(' → ')+(off.length?'  •  Band: '+off.join(', '):'');}
+window.AI_SEQ_DEFAULT=AI_SEQ_DEFAULT;
 function aiKeysFromForm(){const o={};const inputs=document.querySelectorAll('.ai-key-input');inputs.forEach(el=>{const pid=el.getAttribute('data-provider');if(!pid)return;const v=String(el.value||'').trim();if(!v)return;(o[pid]=o[pid]||[]).push(v);});return o;}
 function aiSaveKeysFromForm(){const o=aiKeysFromForm();aiSaveKeys(o);return o;}
 function aiKeyFieldHtml(pid,val){return '<div class="row" style="margin:4px 0"><input type="password" class="ai-key-input" data-provider="'+pid+'" value="'+esc(val||'')+'" placeholder="key paste karo" style="flex:1;font-family:monospace;font-size:12px;min-width:0"><button type="button" class="btn outline small" onclick="aiToggleKeyVis(this)" title="Key dikhao/chhupao">\u{1F441}\uFE0F</button><button type="button" class="btn outline small" onclick="aiRemoveKeyField(this)" title="Ye key hatao">\u2715</button></div>';}
@@ -3079,13 +3145,17 @@ async function aiChatAsk(mcqId,userText,histMsgs){
  const hist=aiSanitizeHist((histMsgs||[]).slice(-8));
  const msgs=[...hist,{role:'user',text:userText}];
  const tried=[];
- for(const p of AI_CHAT_PROVIDERS){
+ const provs=aiSeqProviders();
+ if(!provs.length)return {ok:false,error:'Sab AI band hain — Settings → 🤖 AI Chat → Manage Sequence me kam se kam ek AI On karo.'};
+ for(const p of provs){
   const ks=(keys[p.id]||[]).filter(k=>k&&String(k).trim());
-  for(const k of ks){
+  let p429=false,pErr='';
+  for(let ki=0;ki<ks.length;ki++){
+   const k=ks[ki];
    if(aiIsCool(p,String(k).trim()))continue;
    try{
     const r=await aiCallProvider(p,String(k).trim(),sys,msgs);
-    if(r.status===429)aiMarkCool(p,String(k).trim(),60000);
+    if(r.status===429){aiMarkCool(p,String(k).trim(),60000);p429=true;aiStatusSet(p.id,'limit','429 — limit/quota khatam');}
     if(r.ok){
      let text=r.text,stillTrunc=!!r.truncated;
      if(r.truncated){
@@ -3093,11 +3163,16 @@ async function aiChatAsk(mcqId,userText,histMsgs){
       const r2=await aiCallProvider(p,String(k).trim(),sys,contMsgs);
       if(r2.ok){text=r.text+'\n'+r2.text;stillTrunc=!!r2.truncated;}
      }
+     aiStatusSet(p.id,'ok','');
+     const before=tried.filter(t=>t.indexOf(p.label)!==0);
+     aiLastSet(p.label,ki+1,before.length?('Pehle '+before.join(', ')+' fail — isliye '+p.label+' use hua'):('Pehla choice — sequence me sabse upar hai'));
      return {ok:true,text:text,via:p.label,truncated:stillTrunc};
     }
     tried.push(p.label+' ('+(r.status||'?')+')');
-   }catch(e){tried.push(p.label+' (network)');}
+    if(!pErr)pErr=p.label+' ('+(r.status||'?')+')';
+   }catch(e){tried.push(p.label+' (network)');if(!pErr)pErr=p.label+' (network)';}
   }
+  if(ks.length&&!p429&&pErr)aiStatusSet(p.id,'err',pErr);
  }
  const hint429=tried.join(',').indexOf('429')>=0?' (429 matlab limit/quota khatam — Gemini free: roz sirf 20 sawal, isliye model Flash-Lite hai; kal subah phir chalega)':'';
  return {ok:false,error:tried.length?'Sab providers fail ho gaye: '+tried.join(', ')+hint429:'Koi API key nahi dali — Settings → 🤖 AI Chat me key dalo (Gemini free hai).'};
@@ -3381,13 +3456,17 @@ async function aiChatAskMain(userText,histMsgs){
  const msgs=[...hist,{role:'user',text:userText}];
  const keys=aiKeys();
  const tried=[];
- for(const p of AI_CHAT_PROVIDERS){
+ const provs=aiSeqProviders();
+ if(!provs.length)return {ok:false,error:'Sab AI band hain — Settings → 🤖 AI Chat → Manage Sequence me kam se kam ek AI On karo.'};
+ for(const p of provs){
   const ks=(keys[p.id]||[]).filter(k=>k&&String(k).trim());
-  for(const k of ks){
+  let p429=false,pErr='';
+  for(let ki=0;ki<ks.length;ki++){
+   const k=ks[ki];
    if(aiIsCool(p,String(k).trim()))continue;
    try{
     const r=await aiCallProvider(p,String(k).trim(),sys,msgs);
-    if(r.status===429)aiMarkCool(p,String(k).trim(),60000);
+    if(r.status===429){aiMarkCool(p,String(k).trim(),60000);p429=true;aiStatusSet(p.id,'limit','429 — limit/quota khatam');}
     if(r.ok){
      let text=r.text,stillTrunc=!!r.truncated;
      if(r.truncated){
@@ -3395,11 +3474,16 @@ async function aiChatAskMain(userText,histMsgs){
       const r2=await aiCallProvider(p,String(k).trim(),sys,contMsgs);
       if(r2.ok){text=r.text+'\n'+r2.text;stillTrunc=!!r2.truncated;}
      }
+     aiStatusSet(p.id,'ok','');
+     const before=tried.filter(t=>t.indexOf(p.label)!==0);
+     aiLastSet(p.label,ki+1,before.length?('Pehle '+before.join(', ')+' fail — isliye '+p.label+' use hua'):('Pehla choice — sequence me sabse upar hai'));
      return {ok:true,text:text,via:p.label,truncated:stillTrunc};
     }
     tried.push(p.label+' ('+(r.status||'?')+')');
-   }catch(e){tried.push(p.label+' (network)');}
+    if(!pErr)pErr=p.label+' ('+(r.status||'?')+')';
+   }catch(e){tried.push(p.label+' (network)');if(!pErr)pErr=p.label+' (network)';}
   }
+  if(ks.length&&!p429&&pErr)aiStatusSet(p.id,'err',pErr);
  }
  const hint429=tried.join(',').indexOf('429')>=0?' (429 matlab limit/quota khatam)':'';
  return {ok:false,error:tried.length?'Sab providers fail ho gaye: '+tried.join(', ')+hint429:'Koi API key nahi dali — Settings → 🤖 AI Chat me key dalo (Gemini free hai).'};
@@ -3441,17 +3525,23 @@ async function aiTestKeys(){
   };
   const testOne=async(p)=>{
    const ks=(keys[p.id]||[]).filter(k=>k&&String(k).trim());
-   if(!ks.length)return ['• '+p.label+': key nahi dali'];
-   const out=[];
+   if(!ks.length){aiStatusSet(p.id,'none','key nahi dali');return ['• '+p.label+': key nahi dali'];}
+   const out=[];let anyOk=false,any429=false,firstErr='';
    for(let i=0;i<ks.length;i++){
     let err='';
     try{
      const r=await aiCallProvider(p,String(ks[i]).trim(),'You are a helpful assistant.',[{role:'user',text:'Reply with just: OK'}],{tiny:true,timeoutMs:10000});
-     if(r.ok){out.push('• '+p.label+' key '+(i+1)+': ✅ kaam kar rahi hai');continue;}
+     if(r.ok){anyOk=true;out.push('• '+p.label+' key '+(i+1)+': ✅ kaam kar rahi hai');continue;}
      err=r.status;
+     if(err==='empty')anyOk=true; /* HTTP 200 + khali jawab = key thik hai (reasoning ne budget kha liya) */
     }catch(e){err='network';}
+    if(err===429)any429=true;
+    if(!firstErr)firstErr=String(err);
     out.push(failLine(p.label,i,err));
    }
+   if(anyOk)aiStatusSet(p.id,'ok','');
+   else if(any429)aiStatusSet(p.id,'limit','429 — limit/quota khatam');
+   else aiStatusSet(p.id,'err',firstErr||'fail');
    return out;
   };
   const nested=await Promise.all(AI_CHAT_PROVIDERS.map(testOne));
