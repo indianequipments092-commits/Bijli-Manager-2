@@ -1334,6 +1334,7 @@ function viewAll(c,kind){setTitle(kind==='draft'?'Draft MCQs':kind==='archived'?
   <button class="btn green small" onclick="bulkStatus('published')">Publish</button>
   <button class="btn purple small" onclick="bulkExport()">Export selected</button>
   <button class="btn red small" onclick="bulkDelete()">Delete</button>
+  <button class="btn small" onclick="openMainAiChat()">🤖 Main AI Chat</button>
  </div></div>
  <div class="card" style="margin-top:14px;overflow-x:auto">${page.length?`<table><tr><th>✓</th><th>Q No.</th><th>Question</th><th>Std / Subject / Chapter</th><th>Answer</th><th>Diff.</th><th>Exam</th><th>Status</th><th>Actions</th></tr>
  ${page.map(m=>`<tr><td><input type="checkbox" ${state.allSel.has(m.id)?'checked':''} onchange="toggleSel('${m.id}',this.checked)"></td><td><b>${m.questionNumber}</b></td><td style="max-width:340px">${esc(stripHtml(m.questionHtml).slice(0,110))}${stripHtml(m.questionHtml).length>110?'…':''}<br><span class="small muted">${esc(m.questionType)} • ${esc(m.topic||'')}</span></td><td class="small">${stdName(m.standardId)}<br>${subjName(m.subjectId)}<br>${esc(chapName(m.chapterId))}</td><td><b>${m.correctAnswers.join(', ')}</b></td><td><span class="chip ${m.difficulty==='hard'?'red':m.difficulty==='medium'?'amber':'green'}">${m.difficulty}</span></td><td>${m.dpp?'DPP '+m.dpp+' ':''}${(m.exam||[]).join(', ')} ${m.year||''}</td><td><span class="chip ${m.status==='published'?'green':m.status==='draft'?'amber':'grey'}">${m.status}</span></td><td><div class="row"><button class="btn outline small" onclick="editMCQ('${m.id}')">Edit</button><button class="btn outline small" onclick="dupMCQ('${m.id}')">Duplicate</button><button class="btn outline small" onclick="previewOne('${m.id}')">Preview</button><button class="btn outline small" onclick="openAiChat('${m.id}')">🤖 AI Chat</button>${m.status==='archived'?`<button class="btn green small" onclick="setStatus('${m.id}','published')">Restore</button>`:`<button class="btn grey small" onclick="setStatus('${m.id}','archived')">Archive</button>`}</div></td></tr>`).join('')}</table>
@@ -3196,7 +3197,7 @@ async function aiContinue(i){
  const rec=aiChatCurrent.rec;const msgs=(rec.messages||[]);
  const mm=msgs[i];if(!mm||mm.role!=='ai')return;
  const hist=msgs.slice(0,i+1);
- const r=await aiChatAsk(aiChatCurrent.mcqId,'Aage continue karo — wahin se jahan ruk gaye the, poora samjhao. Beech me kuch repeat mat karo.',hist);
+ const r=aiChatCurrent.main?await aiChatAskMain('Aage continue karo — wahin se jahan ruk gaye the, poora samjhao. Beech me kuch repeat mat karo.',hist):await aiChatAsk(aiChatCurrent.mcqId,'Aage continue karo — wahin se jahan ruk gaye the, poora samjhao. Beech me kuch repeat mat karo.',hist);
  if(r.ok){mm.text=(mm.text||'')+'\n'+r.text;mm.truncated=!!r.truncated;if(r.via)mm.via=r.via;mm.ts=Date.now();await aiSaveChat(rec);aiRenderMsgs();}
  else toast('Continue nahi ho paya — dobara try karo');
 }
@@ -3245,6 +3246,9 @@ function aiRenderMsgs(){
  if(m){
   html+='<div class="aichat-msg ai"><div class="aichat-bubble aichat-qbubble"><b>Q'+m.questionNumber+'.</b> '+fmtAllMath(inlineHtml(m.questionHtml))+'<div class="small" style="margin-top:6px">'+(m.options||[]).map(x=>'<span style="display:inline-block;margin:2px 10px 2px 0"><b>('+x.id+')</b> '+fmtAllMath(inlineHtml(x.html||''))+'</span>').join('')+'</div></div></div>';
  }
+ else if(aiChatCurrent.mainSummary){
+  html+='<div class="aichat-msg ai"><div class="aichat-bubble aichat-qbubble"><b>🤖 Main AI Chat — poora MCQ bank</b><div class="small" style="margin-top:6px">'+esc(aiChatCurrent.mainSummary).replace(/\n/g,'<br>')+'</div></div></div>';
+ }
  html+=(rec.messages||[]).map((mm,i)=>{
   const body=mm.role==='ai'?fmtAllMath(aiMd(mm.text)):fmtAllMath(esc(mm.text).replace(/\n/g,'<br>'));
   const time=mm.ts?new Date(mm.ts).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}):'';
@@ -3278,7 +3282,7 @@ async function openAiChat(mcqId){
  if(!(aiChatCurrent.rec.messages||[]).length)aiSend(AI_CHIPS[0].q,true);
 }
 function closeAiChat(){const o=document.getElementById('aiChatOverlay');if(o)o.classList.remove('open');if('speechSynthesis' in window){try{speechSynthesis.cancel();}catch(e){}}aiChatCurrent=null;}
-async function aiClearChat(){if(!aiChatCurrent)return;if(!confirm('Is question ki chat history delete karu?'))return;aiChatCurrent.rec={id:aiChatCurrent.mcqId,messages:[],updatedAt:nowISO()};await aiSaveChat(aiChatCurrent.rec);aiRenderMsgs();toast('Chat clear ho gayi ✓');}
+async function aiClearChat(){if(!aiChatCurrent)return;if(!confirm(aiChatCurrent.main?'Main AI Chat ki poori history delete karu?':'Is question ki chat history delete karu?'))return;aiChatCurrent.rec={id:aiChatCurrent.mcqId,messages:[],updatedAt:nowISO()};await aiSaveChat(aiChatCurrent.rec);aiRenderMsgs();toast('Chat clear ho gayi ✓');}
 function aiSpeak(i){
  if(!aiVoiceOn())return;
  const m=(aiChatCurrent&&aiChatCurrent.rec.messages||[])[i];if(!m||!('speechSynthesis' in window))return;
@@ -3296,7 +3300,7 @@ async function aiSend(text,auto,skipPush){
  const box=document.getElementById('aiChatMsgs');
  const typing=document.createElement('div');typing.className='aichat-msg ai';typing.id='aiTyping';typing.innerHTML='<div class="aichat-bubble"><i>AI likh raha hai…</i></div>';
  if(box){box.appendChild(typing);box.scrollTop=box.scrollHeight;}
- const r=await aiChatAsk(aiChatCurrent.mcqId,t,histBefore);
+ const r=aiChatCurrent.main?await aiChatAskMain(t,histBefore):await aiChatAsk(aiChatCurrent.mcqId,t,histBefore);
  const tp=document.getElementById('aiTyping');if(tp)tp.remove();
  if(r.ok){
   rec.messages.push({role:'ai',text:r.text,ts:Date.now(),via:r.via,truncated:!!r.truncated});
@@ -3311,6 +3315,107 @@ async function aiSend(text,auto,skipPush){
  aiRenderMsgs();
 }
 function aiSendFromInput(){const i=document.getElementById('aiChatText');if(i)aiSend(i.value);}
+/* ---------- Main AI Chat (Harry 28 Nov 2026): Delete ke bagal me "🤖 Main AI Chat" button.
+   Ye ek jagah hai jahan AI ko POORA MCQ bank pata hai — jaise class monitor ko poori class
+   pata hoti hai. Per-MCQ chat se alag: context ek sawal ka nahi, pure bank ka summary +
+   sawal se milte-julte top MCQs (keyword search) ya quiz ke liye random sample hota hai.
+   Chat history alag save hoti hai (aiChats store, id 'MAIN'). */
+const AI_MAIN_CHIPS=[
+ {t:'🎯 Mujhe test lo',q:'Mujhe test lo — bank se ek sawal poochho, options ke saath. Jawab abhi mat batao.'},
+ {t:'📖 Revision karvao',q:'Meri revision karvao — ek important concept chuno aur use step-by-step samjhao, phir us par ek sawal poochho.'},
+ {t:'⭐ Important sawal',q:'Is bank ke sabse important sawal kaunse hain? 5 sawal chuno aur har ek ko ek line me samjhao.'},
+ {t:'📊 Bank me kya hai?',q:'Is bank me kitne sawal hain, kaunse subjects aur chapters hain? Poora hisaab batao.'}
+];
+function aiBankSummary(){
+ const list=state.mcqs||[];const byStd={},bySubj={},byChap={};
+ list.forEach(m=>{const a=stdName(m.standardId)||'—',b=subjName(m.subjectId)||'—',c=chapName(m.chapterId)||'—';byStd[a]=(byStd[a]||0)+1;bySubj[b]=(bySubj[b]||0)+1;byChap[c]=(byChap[c]||0)+1;});
+ const top=(o,n)=>Object.entries(o).sort((x,y)=>y[1]-x[1]).slice(0,n).map(e=>e[0]+' ('+e[1]+')').join(', ');
+ return 'Total MCQs: '+list.length+'\nStd: '+top(byStd,4)+'\nSubjects: '+top(bySubj,5)+'\nTop chapters: '+top(byChap,6);
+}
+function aiMainFind(userText,n){
+ n=n||8;
+ const stop=new Set(['mujhe','karo','batao','samjhao','sawal','sawaal','question','ka','ki','ke','ko','mein','me','hai','hain','kya','ek','aur','the','a','an','is','are','what','how','why','test','lo','please','karvao','bhi']);
+ const words=String(userText||'').toLowerCase().replace(/[^\u0A80-\u0AFFa-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>1&&!stop.has(w));
+ const scored=[];
+ for(const m of (state.mcqs||[])){
+  const q=stripHtml(m.questionHtml||'').toLowerCase();
+  const ch=(chapName(m.chapterId)||'').toLowerCase();
+  const sj=(subjName(m.subjectId)||'').toLowerCase();
+  const tp=(m.topic||'').toLowerCase();
+  const sol=stripHtml(m.solution||'').toLowerCase();
+  let s=0;
+  for(const w of words){if(q.includes(w))s+=3;if(ch.includes(w)||sj.includes(w)||tp.includes(w))s+=2;if(sol.includes(w))s+=1;}
+  if(s>0)scored.push({m:m,s:s});
+ }
+ scored.sort((a,b)=>b.s-a.s);
+ return scored.slice(0,n).map(x=>x.m);
+}
+function aiMainSample(n){
+ const list=[...(state.mcqs||[])];
+ for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=list[i];list[i]=list[j];list[j]=t;}
+ return list.slice(0,n||5);
+}
+function aiMainContextText(userText){
+ const sum=aiBankSummary();
+ let found=aiMainFind(userText,8);
+ if(!found.length)found=aiMainSample(5);
+ const qs=found.map((m,i)=>{
+  const q=stripHtml(m.questionHtml||'').replace(/\s+/g,' ').trim().slice(0,300);
+  const opts=(m.options||[]).map(o=>'('+o.id+') '+stripHtml(o.html||'').replace(/\s+/g,' ').trim().slice(0,120)).join(' ');
+  const ans=(m.correctAnswers||[]).join(', ');
+  const sol=m.solution?stripHtml(m.solution).replace(/\s+/g,' ').trim().slice(0,200):'';
+  return (i+1)+'. [Q'+m.questionNumber+' • '+subjName(m.subjectId)+' • '+chapName(m.chapterId)+'] '+q+' | Options: '+opts+' | Answer: ('+ans+')'+(sol?' | Solution: '+sol:'');
+ }).join('\n');
+ return 'BANK SUMMARY:\n'+sum+'\n\nRELEVANT QUESTIONS FROM THE BANK (use these — do not invent questions):\n'+qs;
+}
+function aiMainSystemPrompt(){
+ const lang=state.settings.language||'Gujarati';
+ const langLine=lang==='English'?'Reply in simple, clear English.':lang==='Mixed'?'Reply in Hinglish (Roman Hindi mixed with simple English).':'Reply in simple Gujarati (easy words, student-friendly, Gujarati script).';
+ return 'You are the Main AI Chat — the class monitor of this whole MCQ bank (Std 11-12 Physics, Chemistry, Biology, Gujarati medium). You know every question in the bank. Answer from the bank questions given in context — quote their Q numbers. When the student asks for a test or quiz, ask ONE question at a time from the bank with its options, wait for their answer, then tell them if it is right or wrong and explain briefly. When they ask for revision, teach the concept using bank questions as examples. NEVER use markdown code blocks (```) or ## headings — write plain simple text only, bold with **word** at most. Give the COMPLETE answer in one go — never stop halfway. Never invent facts or questions — if the bank has no question on a topic, say so. '+langLine+' Keep answers focused and not too long.';
+}
+async function aiChatAskMain(userText,histMsgs){
+ const sys=aiMainSystemPrompt()+'\n\n'+aiMainContextText(userText);
+ const hist=aiSanitizeHist((histMsgs||[]).slice(-8));
+ const msgs=[...hist,{role:'user',text:userText}];
+ const keys=aiKeys();
+ const tried=[];
+ for(const p of AI_CHAT_PROVIDERS){
+  const ks=(keys[p.id]||[]).filter(k=>k&&String(k).trim());
+  for(const k of ks){
+   if(aiIsCool(p,String(k).trim()))continue;
+   try{
+    const r=await aiCallProvider(p,String(k).trim(),sys,msgs);
+    if(r.status===429)aiMarkCool(p,String(k).trim(),60000);
+    if(r.ok){
+     let text=r.text,stillTrunc=!!r.truncated;
+     if(r.truncated){
+      const contMsgs=[...msgs,{role:'ai',text:r.text},{role:'user',text:'Aage continue karo — wahin se jahan ruk gaye the, poora samjhao. Beech me kuch repeat mat karo.'}];
+      const r2=await aiCallProvider(p,String(k).trim(),sys,contMsgs);
+      if(r2.ok){text=r.text+'\n'+r2.text;stillTrunc=!!r2.truncated;}
+     }
+     return {ok:true,text:text,via:p.label,truncated:stillTrunc};
+    }
+    tried.push(p.label+' ('+(r.status||'?')+')');
+   }catch(e){tried.push(p.label+' (network)');}
+  }
+ }
+ const hint429=tried.join(',').indexOf('429')>=0?' (429 matlab limit/quota khatam)':'';
+ return {ok:false,error:tried.length?'Sab providers fail ho gaye: '+tried.join(', ')+hint429:'Koi API key nahi dali — Settings → 🤖 AI Chat me key dalo (Gemini free hai).'};
+}
+async function openMainAiChat(){
+ const o=aiChatOverlay();
+ const total=(state.mcqs||[]).length;
+ document.getElementById('aiChatSub').textContent='Main AI Chat • '+total+' MCQs • Class Monitor';
+ aiChatCurrent={mcqId:'MAIN',mcq:null,main:true,mainSummary:aiBankSummary(),rec:await aiLoadChat('MAIN')};
+ const chips=document.getElementById('aiChatChips');chips.innerHTML='';
+ AI_MAIN_CHIPS.forEach(ch=>{const b=document.createElement('button');b.className='aichat-chip';b.textContent=ch.t;b.onclick=function(){aiSend(ch.q);};chips.appendChild(b);});
+ aiApplyChatPrefs();
+ aiRenderMsgs();
+ o.classList.add('open');
+ const inp=document.getElementById('aiChatText');if(inp)inp.focus();
+ if(!(aiChatCurrent.rec.messages||[]).length)aiSend(AI_MAIN_CHIPS[0].q,true);
+}
+window.AI_MAIN_CHIPS=AI_MAIN_CHIPS;
 /* 2026-11-28: Test Keys ab PARALLEL + turant feedback. Pehle 6 providers ek ke baad ek, poori
    2048-token call se check hote the — isliye result aane me bahot der lagti thi aur button
    'kaam nahi karta' lagta tha. Ab: dabate hi 'Testing…' dikhta hai, sab providers ek saath,
