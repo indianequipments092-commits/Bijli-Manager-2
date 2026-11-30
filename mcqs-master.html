@@ -1866,13 +1866,25 @@ async function printPdf(){const list=selectedOrdered();if(!list.length)return to
   catch(e){toast('Share nahi hua: '+(e.message||e));}
   return;
  }
- /* Web / WebView: window.print() WebView me kuch nahi karta — asli PDF banao, phir share/download se Print karo */
+ /* Website (asli Chrome browser): print dialog kholo — browser khud TEXT-based PDF banata hai (Save as PDF), Gujarati bilkul sahi rehta hai */
+ if(!isWebViewUA()){
+  try{if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(x=>setTimeout(x,1500))]);}catch(e){}
+  const pa=document.getElementById('printArea');
+  if(pa){pa.innerHTML=buildPdfHtml();pdfRenderKatex(pa);pdfFixOverflow(pa);}
+  window.print();
+  await logExport('print').catch(()=>{});
+  toast('Print dialog khul gaya — "Save as PDF" chuno ✓');
+  return;
+ }
+ /* WebView (bina Capacitor): window.print() kaam nahi karta — asli PDF banao, phir share/download se Print karo */
  const blob=await getPdfBlob();if(!blob)return;
  const r=await sharePdfFile(blob,pdfFileName());
  if(r==='shared'){await logExport('print').catch(()=>{});toast('PDF share sheet khul gaya — PDF viewer se Print kar sakte ho ✓');return;}
  if(r==='cancelled'){return;}
  if(triggerDownload(blob,pdfFileName())){await logExport('print').catch(()=>{});toast('PDF download ho raha hai — use khol ke Print karo ✓');return;}
  toast('Print nahi ho paya — Share ya Download try karo');}
+/* WebView user-agent check: Android WebView me 'wv' hota hai, asli Chrome me nahi */
+function isWebViewUA(){try{return /;\s*wv\)/.test(navigator.userAgent)||/\bwv\b/.test(navigator.userAgent);}catch(e){return false;}}
 function fitPdf(){const w=$('#pdfWrap');const pp=$('#pdfPaper');if(!w||!pp)return;const s=Math.min(1,w.clientWidth/830);pp.style.transform=s<1?('scale('+s+')'):'';pp.style.transformOrigin='top left';w.style.height=s<1?((pp.offsetHeight*s+12)+'px'):'';}
 window.addEventListener('resize',()=>{if(state.view==='pdf')fitPdf();});
 function paperMetaChanged(){const g=id=>{const el=document.getElementById(id);return el?el.value:'';};
