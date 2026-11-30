@@ -1860,15 +1860,69 @@ async function paperToPdfBlob(onProgress){
 async function getPdfBlob(){if(!(window.jspdf&&window.html2canvas)){toast('PDF engine (jsPDF) load nahi hua — internet on karke dobara try karo');return null;}try{toast('PDF ban raha hai… thoda wait karo');const blob=await Promise.race([paperToPdfBlob((d,t)=>{toast('PDF ban raha hai… page '+d+'/'+t);}),new Promise((_,rej)=>setTimeout(()=>rej(new Error('PDF timeout — 60s se zyada lag gaya')),60000))]);if(!blob){toast('PDF ban nahi paya — dobara try karo');return null;}return blob;}catch(e){toast('PDF banate waqt error: '+((e&&e.message)?e.message:e));return null;}}
 function triggerDownload(blob,fileName){try{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();setTimeout(()=>{try{URL.revokeObjectURL(url);}catch(e){}a.remove();},3000);return true;}catch(e){return false;}}
 async function sharePdfFile(blob,fileName){try{const file=new File([blob],fileName,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:fileName});return 'shared';}if(navigator.share){try{await navigator.share({files:[file],title:fileName});return 'shared';}catch(e){if(e&&e.name==='AbortError')return 'cancelled';throw e;}}}catch(e){if(e&&e.name==='AbortError')return 'cancelled';return 'unsupported';}return 'unsupported';}
-/* Print dialog — har button (Print/Download/Share) yahi kholta hai. Browser khud TEXT-based PDF banata hai (Save as PDF). Image PDF nahi. */
+/* Native: PDF ko CACHE me likh ke FileOpener se viewer app me kholo (wahan se Print). Plugin na ho to throw — caller share fallback karega. */
+async function nativeOpenPdf(blob,fileName){
+ const FO=capPlugin('FileOpener');
+ const FS=capPlugin('Filesystem');
+ const b64=await blobToB64(blob);
+ const w=await FS.writeFile({path:fileName,data:b64,directory:'CACHE'});
+ await FO.open({filePath:w.uri,contentType:'application/pdf',openWithDefault:false});
+ return w.uri;
+}
+/* Print/Download/Share — pehle native branch: Android WebView me window.print() kaam nahi karta, isliye app me PDF blob se kaam hota hai (image PDF, Gujarati sahi). Website pe print dialog. */
 async function openPaperPrintDialog(kind){
  const list=selectedOrdered();if(!list.length){toast('Pehle questions select karo');return;}
- try{if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(x=>setTimeout(x,1500))]);}catch(e){}
- const pa=document.getElementById('printArea');
- if(pa){pa.innerHTML=buildPdfHtml();pdfRenderKatex(pa);pdfFixOverflow(pa);}
- window.print();
- await logExport(kind||'print').catch(()=>{});
- toast('Print dialog khul gaya — "Save as PDF" chuno ✓');
+ /* NATIVE APP: window.print() MAT call karo — WebView me no-op hai. PDF blob banao, phir kind ke hisab se kholo/save/share karo. */
+ if(isNativeApp()){
+  const blob=await getPdfBlob();if(!blob)return;
+  const fn=pdfFileName();
+  if(kind==='download'){
+   try{await nativeSaveFile(blob,fn);await logExport('download').catch(()=>{});toast('PDF save ho gaya ✓ — Documents/BijliManager/ me milega');}
+   catch(e){try{await nativeShareFile(blob,fn);toast('Save nahi hua — Share sheet khol diya, wahan se Save karo');}catch(e2){toast('Save nahi hua: '+(e.message||e));}}
+   return;
+  }
+  if(kind==='share'){
+   try{await nativeShareFile(blob,fn);await logExport('share').catch(()=>{});toast('Share sheet khul gaya ✓');}
+   catch(e){toast('Share nahi hua: '+(e.message||e));}
+   return;
+  }
+  /* Print: FileOpener se PDF viewer kholo (wahan se Print); fail ho to share fallback */
+  try{await nativeOpenPdf(blob,fn);await logExport('print').catch(()=>{});toast('PDF app me kholke ⋮ → Print dabao');}
+  catch(e){try{await nativeShareFile(blob,fn);toast('PDF share sheet khul gaya — PDF viewer se Print kar sakte ho ✓');}catch(e2){toast('Share nahi hua: '+(e2.message||e2));}}
+  return;
+ }
+ /* Website (asli Chrome browser): print dialog — browser khud TEXT-based PDF banata hai (Save as PDF), Gujarati sahi. */
+ if(!isWebViewUA()){
+  try{if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(x=>setTimeout(x,1500))]);}catch(e){}
+  const pa=document.getElementById('printArea');
+  if(pa){pa.innerHTML=buildPdfHtml();pdfRenderKatex(pa);pdfFixOverflow(pa);}
+  window.print();
+  await logExport(kind||'print').catch(()=>{});
+  toast('Print dialog khul gaya — "Save as PDF" chuno ✓');
+  return;
+ }
+ /* WebView (bina Capacitor): window.print() kaam nahi karta — asli PDF banao, phir share/download se kaam karo. */
+ const blob=await getPdfBlob();if(!blob)return;
+ const fn=pdfFileName();
+ if(kind==='download'){
+  if(triggerDownload(blob,fn)){await logExport('download').catch(()=>{});toast('PDF download ho raha hai ✓');return;}
+  const r=await sharePdfFile(blob,fn);
+  if(r==='shared'){await logExport('download').catch(()=>{});toast('Download nahi hua — Share sheet khol diya, wahan se Save karo ✓');return;}
+  if(r==='cancelled'){return;}
+  toast('Download nahi ho paya — Share try karo');return;
+ }
+ if(kind==='share'){
+  const r=await sharePdfFile(blob,fn);
+  if(r==='shared'){await logExport('share').catch(()=>{});toast('Share ho gaya ✓');return;}
+  if(r==='cancelled'){return;}
+  if(triggerDownload(blob,fn)){await logExport('share').catch(()=>{});toast('Direct share nahi hai — PDF download kar diya, use share karo ✓');return;}
+  toast('Share nahi ho paya — Download karke share karo');return;
+ }
+ const r=await sharePdfFile(blob,fn);
+ if(r==='shared'){await logExport('print').catch(()=>{});toast('PDF share sheet khul gaya — PDF viewer se Print kar sakte ho ✓');return;}
+ if(r==='cancelled'){return;}
+ if(triggerDownload(blob,fn)){await logExport('print').catch(()=>{});toast('PDF download ho raha hai — use khol ke Print karo ✓');return;}
+ toast('Print nahi ho paya — Share ya Download try karo');
 }
 async function printPdf(){return openPaperPrintDialog('print');}
 async function downloadPdf(){return openPaperPrintDialog('download');}
