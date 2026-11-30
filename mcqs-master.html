@@ -1874,13 +1874,38 @@ function isAppWebView(){
  try{const p=location.protocol;if(p==='capacitor:'||p==='file:'||p==='ionic:'||p==='app:')return true;}catch(e){}
  return isWebViewUA();
 }
+/* TURANT PRINT (reference file jaisa): renderPdfPaper + window.print(). Dialog khula ya nahi, ye beforeprint/afterprint se pata chalta hai — no-op WebView me ye events fire nahi hote. True = dialog khula (instant), false = nahi khula (blob fallback karo). */
+async function tryInstantPrint(){
+ const pa=document.getElementById('printArea');
+ if(!pa)return false;
+ let opened=false;
+ const mark=()=>{opened=true;};
+ window.addEventListener('beforeprint',mark);
+ window.addEventListener('afterprint',mark);
+ try{
+  if(!await renderPdfPaper(pa))return false;
+  window.print();
+  await new Promise(r=>setTimeout(r,1500));
+ }finally{
+  window.removeEventListener('beforeprint',mark);
+  window.removeEventListener('afterprint',mark);
+ }
+ return opened;
+}
 /* Print/Download/Share — REFERENCE file jaisa simple: website pe renderPdfPaper + window.print() (print dialog). App (WebView) me window.print() kaam nahi karta, isliye wahan PDF blob se kaam hota hai. */
 async function openPaperPrintDialog(kind){
  const list=selectedOrdered();if(!list.length){toast('Pehle questions select karo');return;}
- /* NATIVE APP (Capacitor mile): window.print() MAT call karo. PDF blob banao, phir kind ke hisab se kholo/save/share karo. */
+ /* NATIVE APP (Capacitor mile): Print pehle TURANT try karo (reference jaisa — renderPdfPaper + window.print, instant). Dialog na khule to blob se viewer/share. Download/Share seedha blob se. */
  if(isNativeApp()){
-  const blob=await getPdfBlob();if(!blob)return;
   const fn=pdfFileName();
+  if(kind==='print'){
+   if(await tryInstantPrint()){await logExport('print').catch(()=>{});toast('Print dialog khul gaya — "Save as PDF" chuno ✓');return;}
+   const blob=await getPdfBlob();if(!blob)return;
+   try{await nativeOpenPdf(blob,fn);await logExport('print').catch(()=>{});toast('PDF app me kholke ⋮ → Print dabao');}
+   catch(e){try{await nativeShareFile(blob,fn);toast('PDF share sheet khul gaya — PDF viewer se Print kar sakte ho ✓');}catch(e2){toast('Share nahi hua: '+(e2.message||e2));}}
+   return;
+  }
+  const blob=await getPdfBlob();if(!blob)return;
   if(kind==='download'){
    try{await nativeSaveFile(blob,fn);await logExport('download').catch(()=>{});toast('PDF save ho gaya ✓ — Documents/BijliManager/ me milega');}
    catch(e){try{await nativeShareFile(blob,fn);toast('Save nahi hua — Share sheet khol diya, wahan se Save karo');}catch(e2){toast('Save nahi hua: '+(e.message||e));}}
@@ -1891,15 +1916,15 @@ async function openPaperPrintDialog(kind){
    catch(e){toast('Share nahi hua: '+(e.message||e));}
    return;
   }
-  /* Print: FileOpener se PDF viewer kholo (wahan se Print); fail ho to share fallback */
-  try{await nativeOpenPdf(blob,fn);await logExport('print').catch(()=>{});toast('PDF app me kholke ⋮ → Print dabao');}
-  catch(e){try{await nativeShareFile(blob,fn);toast('PDF share sheet khul gaya — PDF viewer se Print kar sakte ho ✓');}catch(e2){toast('Share nahi hua: '+(e2.message||e2));}}
-  return;
+
  }
  /* APP WEBVIEW (Capacitor nahi mila, lekin protocol/UA se WebView hai): window.print() kaam nahi karta — asli PDF banao, phir share/download se kaam karo. */
  if(isAppWebView()){
-  const blob=await getPdfBlob();if(!blob)return;
   const fn=pdfFileName();
+  if(kind==='print'){
+   if(await tryInstantPrint()){await logExport('print').catch(()=>{});toast('Print dialog khul gaya — "Save as PDF" chuno ✓');return;}
+  }
+  const blob=await getPdfBlob();if(!blob)return;
   if(kind==='download'){
    if(triggerDownload(blob,fn)){await logExport('download').catch(()=>{});toast('PDF download ho raha hai ✓');return;}
    const r=await sharePdfFile(blob,fn);
