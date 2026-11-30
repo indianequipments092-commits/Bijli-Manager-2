@@ -1869,10 +1869,15 @@ async function nativeOpenPdf(blob,fileName){
  await FO.open({filePath:w.uri,contentType:'application/pdf',openWithDefault:false});
  return w.uri;
 }
-/* Print/Download/Share — pehle native branch: Android WebView me window.print() kaam nahi karta, isliye app me PDF blob se kaam hota hai (image PDF, Gujarati sahi). Website pe print dialog. */
+/* App WebView pehchano — protocol (capacitor:/file:/ionic:) ya UA 'wv'. Sirf UA pe bharosa nahi (kuch WebView me 'wv' nahi hota), aur sirf Capacitor pe bhi nahi (iframe se parent.Capacitor cross-origin ho sakta hai). */
+function isAppWebView(){
+ try{const p=location.protocol;if(p==='capacitor:'||p==='file:'||p==='ionic:'||p==='app:')return true;}catch(e){}
+ return isWebViewUA();
+}
+/* Print/Download/Share — REFERENCE file jaisa simple: website pe renderPdfPaper + window.print() (print dialog). App (WebView) me window.print() kaam nahi karta, isliye wahan PDF blob se kaam hota hai. */
 async function openPaperPrintDialog(kind){
  const list=selectedOrdered();if(!list.length){toast('Pehle questions select karo');return;}
- /* NATIVE APP: window.print() MAT call karo — WebView me no-op hai. PDF blob banao, phir kind ke hisab se kholo/save/share karo. */
+ /* NATIVE APP (Capacitor mile): window.print() MAT call karo. PDF blob banao, phir kind ke hisab se kholo/save/share karo. */
  if(isNativeApp()){
   const blob=await getPdfBlob();if(!blob)return;
   const fn=pdfFileName();
@@ -1891,40 +1896,47 @@ async function openPaperPrintDialog(kind){
   catch(e){try{await nativeShareFile(blob,fn);toast('PDF share sheet khul gaya — PDF viewer se Print kar sakte ho ✓');}catch(e2){toast('Share nahi hua: '+(e2.message||e2));}}
   return;
  }
- /* Website (asli Chrome browser): print dialog — browser khud TEXT-based PDF banata hai (Save as PDF), Gujarati sahi. */
- if(!isWebViewUA()){
-  try{if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(x=>setTimeout(x,1500))]);}catch(e){}
-  const pa=document.getElementById('printArea');
-  if(pa){pa.innerHTML=buildPdfHtml();pdfRenderKatex(pa);pdfFixOverflow(pa);}
+ /* APP WEBVIEW (Capacitor nahi mila, lekin protocol/UA se WebView hai): window.print() kaam nahi karta — asli PDF banao, phir share/download se kaam karo. */
+ if(isAppWebView()){
+  const blob=await getPdfBlob();if(!blob)return;
+  const fn=pdfFileName();
+  if(kind==='download'){
+   if(triggerDownload(blob,fn)){await logExport('download').catch(()=>{});toast('PDF download ho raha hai ✓');return;}
+   const r=await sharePdfFile(blob,fn);
+   if(r==='shared'){await logExport('download').catch(()=>{});toast('Download nahi hua — Share sheet khol diya, wahan se Save karo ✓');return;}
+   if(r==='cancelled'){return;}
+   toast('Download nahi ho paya — Share try karo');return;
+  }
+  if(kind==='share'){
+   const r=await sharePdfFile(blob,fn);
+   if(r==='shared'){await logExport('share').catch(()=>{});toast('Share ho gaya ✓');return;}
+   if(r==='cancelled'){return;}
+   if(triggerDownload(blob,fn)){await logExport('share').catch(()=>{});toast('Direct share nahi hai — PDF download kar diya, use share karo ✓');return;}
+   toast('Share nahi ho paya — Download karke share karo');return;
+  }
+  const r=await sharePdfFile(blob,fn);
+  if(r==='shared'){await logExport('print').catch(()=>{});toast('PDF share sheet khul gaya — PDF viewer se Print kar sakte ho ✓');return;}
+  if(r==='cancelled'){return;}
+  if(triggerDownload(blob,fn)){await logExport('print').catch(()=>{});toast('PDF download ho raha hai — use khol ke Print karo ✓');return;}
+  toast('Print nahi ho paya — Share ya Download try karo');return;
+ }
+ /* WEBSITE (asli browser) — REFERENCE file jaisa: renderPdfPaper (#printArea me paper, assets ka wait + overflow fix), phir window.print() — browser khud TEXT-based PDF banata hai (Save as PDF). */
+ const pa=document.getElementById('printArea');
+ if(pa&&await renderPdfPaper(pa)){
   window.print();
   await logExport(kind||'print').catch(()=>{});
   toast('Print dialog khul gaya — "Save as PDF" chuno ✓');
   return;
  }
- /* WebView (bina Capacitor): window.print() kaam nahi karta — asli PDF banao, phir share/download se kaam karo. */
+ /* renderPdfPaper fail ho to blob fallback */
  const blob=await getPdfBlob();if(!blob)return;
  const fn=pdfFileName();
- if(kind==='download'){
-  if(triggerDownload(blob,fn)){await logExport('download').catch(()=>{});toast('PDF download ho raha hai ✓');return;}
-  const r=await sharePdfFile(blob,fn);
-  if(r==='shared'){await logExport('download').catch(()=>{});toast('Download nahi hua — Share sheet khol diya, wahan se Save karo ✓');return;}
-  if(r==='cancelled'){return;}
-  toast('Download nahi ho paya — Share try karo');return;
- }
- if(kind==='share'){
-  const r=await sharePdfFile(blob,fn);
-  if(r==='shared'){await logExport('share').catch(()=>{});toast('Share ho gaya ✓');return;}
-  if(r==='cancelled'){return;}
-  if(triggerDownload(blob,fn)){await logExport('share').catch(()=>{});toast('Direct share nahi hai — PDF download kar diya, use share karo ✓');return;}
-  toast('Share nahi ho paya — Download karke share karo');return;
- }
  const r=await sharePdfFile(blob,fn);
- if(r==='shared'){await logExport('print').catch(()=>{});toast('PDF share sheet khul gaya — PDF viewer se Print kar sakte ho ✓');return;}
+ if(r==='shared'){await logExport(kind||'print').catch(()=>{});toast('PDF share sheet khul gaya ✓');return;}
  if(r==='cancelled'){return;}
- if(triggerDownload(blob,fn)){await logExport('print').catch(()=>{});toast('PDF download ho raha hai — use khol ke Print karo ✓');return;}
+ if(triggerDownload(blob,fn)){await logExport(kind||'print').catch(()=>{});toast('PDF download ho raha hai ✓');return;}
  toast('Print nahi ho paya — Share ya Download try karo');
-}
-async function printPdf(){return openPaperPrintDialog('print');}
+}async function printPdf(){return openPaperPrintDialog('print');}
 async function downloadPdf(){return openPaperPrintDialog('download');}
 async function sharePdf(){return openPaperPrintDialog('share');}
 /* WebView user-agent check: Android WebView me 'wv' hota hai, asli Chrome me nahi */
