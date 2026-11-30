@@ -1846,8 +1846,9 @@ async function paperToPdfBlob(onProgress){
    await new Promise(r=>setTimeout(r,0));
    if(onProgress)try{onProgress(i+1,pages.length);}catch(e){}
    let canvas=null;
-   try{canvas=await html2canvas(pages[i],{scale:1.5,useCORS:true,backgroundColor:'#ffffff'});}
-   catch(e){/* ek page fail ho to bhi baaki pages banao — poora PDF kharab nahi hoga */}
+   /* per-page timeout (15s): agar ek page pe html2canvas atak jaye to poora PDF hang nahi hoga — page skip hoga */
+   try{canvas=await Promise.race([html2canvas(pages[i],{scale:1.5,useCORS:true,backgroundColor:'#ffffff'}),new Promise((_,rej)=>setTimeout(()=>rej(new Error('page-timeout')),15000))]);}
+   catch(e){/* timeout ya fail — page skip, baaki pages banao */}
    if(!canvas)continue;
    if(i)pdf.addPage();
    try{pdf.addImage(canvas.toDataURL('image/jpeg',0.88),'JPEG',0,0,210,297);}catch(e){}
@@ -1856,33 +1857,22 @@ async function paperToPdfBlob(onProgress){
  }finally{stage.remove();}
 }
 /* ===== PDF out — safe: kabhi silent fail nahi (har error pe toast) ===== */
-async function getPdfBlob(){if(!(window.jspdf&&window.html2canvas)){toast('PDF engine (jsPDF) load nahi hua — internet on karke dobara try karo');return null;}try{toast('PDF ban raha hai… thoda wait karo');const blob=await paperToPdfBlob((d,t)=>{toast('PDF ban raha hai… page '+d+'/'+t);});if(!blob){toast('PDF ban nahi paya — dobara try karo');return null;}return blob;}catch(e){toast('PDF banate waqt error: '+((e&&e.message)?e.message:e));return null;}}
+async function getPdfBlob(){if(!(window.jspdf&&window.html2canvas)){toast('PDF engine (jsPDF) load nahi hua — internet on karke dobara try karo');return null;}try{toast('PDF ban raha hai… thoda wait karo');const blob=await Promise.race([paperToPdfBlob((d,t)=>{toast('PDF ban raha hai… page '+d+'/'+t);}),new Promise((_,rej)=>setTimeout(()=>rej(new Error('PDF timeout — 60s se zyada lag gaya')),60000))]);if(!blob){toast('PDF ban nahi paya — dobara try karo');return null;}return blob;}catch(e){toast('PDF banate waqt error: '+((e&&e.message)?e.message:e));return null;}}
 function triggerDownload(blob,fileName){try{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();setTimeout(()=>{try{URL.revokeObjectURL(url);}catch(e){}a.remove();},3000);return true;}catch(e){return false;}}
 async function sharePdfFile(blob,fileName){try{const file=new File([blob],fileName,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:fileName});return 'shared';}if(navigator.share){try{await navigator.share({files:[file],title:fileName});return 'shared';}catch(e){if(e&&e.name==='AbortError')return 'cancelled';throw e;}}}catch(e){if(e&&e.name==='AbortError')return 'cancelled';return 'unsupported';}return 'unsupported';}
-async function printPdf(){const list=selectedOrdered();if(!list.length)return toast('Pehle questions select karo');
- if(isNativeApp()){
-  const blob=await getPdfBlob();if(!blob)return;
-  try{await nativeShareFile(blob,pdfFileName());await logExport('print').catch(()=>{});toast('PDF share sheet khul gaya — PDF viewer se Print kar sakte ho ✓');}
-  catch(e){toast('Share nahi hua: '+(e.message||e));}
-  return;
- }
- /* Website (asli Chrome browser): print dialog kholo — browser khud TEXT-based PDF banata hai (Save as PDF), Gujarati bilkul sahi rehta hai */
- if(!isWebViewUA()){
-  try{if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(x=>setTimeout(x,1500))]);}catch(e){}
-  const pa=document.getElementById('printArea');
-  if(pa){pa.innerHTML=buildPdfHtml();pdfRenderKatex(pa);pdfFixOverflow(pa);}
-  window.print();
-  await logExport('print').catch(()=>{});
-  toast('Print dialog khul gaya — "Save as PDF" chuno ✓');
-  return;
- }
- /* WebView (bina Capacitor): window.print() kaam nahi karta — asli PDF banao, phir share/download se Print karo */
- const blob=await getPdfBlob();if(!blob)return;
- const r=await sharePdfFile(blob,pdfFileName());
- if(r==='shared'){await logExport('print').catch(()=>{});toast('PDF share sheet khul gaya — PDF viewer se Print kar sakte ho ✓');return;}
- if(r==='cancelled'){return;}
- if(triggerDownload(blob,pdfFileName())){await logExport('print').catch(()=>{});toast('PDF download ho raha hai — use khol ke Print karo ✓');return;}
- toast('Print nahi ho paya — Share ya Download try karo');}
+/* Print dialog — har button (Print/Download/Share) yahi kholta hai. Browser khud TEXT-based PDF banata hai (Save as PDF). Image PDF nahi. */
+async function openPaperPrintDialog(kind){
+ const list=selectedOrdered();if(!list.length){toast('Pehle questions select karo');return;}
+ try{if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(x=>setTimeout(x,1500))]);}catch(e){}
+ const pa=document.getElementById('printArea');
+ if(pa){pa.innerHTML=buildPdfHtml();pdfRenderKatex(pa);pdfFixOverflow(pa);}
+ window.print();
+ await logExport(kind||'print').catch(()=>{});
+ toast('Print dialog khul gaya — "Save as PDF" chuno ✓');
+}
+async function printPdf(){return openPaperPrintDialog('print');}
+async function downloadPdf(){return openPaperPrintDialog('download');}
+async function sharePdf(){return openPaperPrintDialog('share');}
 /* WebView user-agent check: Android WebView me 'wv' hota hai, asli Chrome me nahi */
 function isWebViewUA(){try{return /;\s*wv\)/.test(navigator.userAgent)||/\bwv\b/.test(navigator.userAgent);}catch(e){return false;}}
 function fitPdf(){const w=$('#pdfWrap');const pp=$('#pdfPaper');if(!w||!pp)return;const s=Math.min(1,w.clientWidth/830);pp.style.transform=s<1?('scale('+s+')'):'';pp.style.transformOrigin='top left';w.style.height=s<1?((pp.offsetHeight*s+12)+'px'):'';}
@@ -1891,37 +1881,8 @@ function paperMetaChanged(){const g=id=>{const el=document.getElementById(id);re
  Object.assign(state.settings,{paperTitle:g('pmTitle'),paperExam:g('pmExam'),paperDate:g('pmDate'),paperTime:g('pmTime'),paperMarks:g('pmMarks'),paperBlanks:(document.getElementById('pmBlanks')||{}).checked!==false});
  clearTimeout(window._pmTimer);window._pmTimer=setTimeout(()=>{saveSettings();pdfRefreshPreview();},300);}
 function clearPaperMeta(){['pmTitle','pmExam','pmDate','pmTime','pmMarks'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});paperMetaChanged();}
-async function downloadPdf(){const list=selectedOrdered();if(!list.length)return toast('Pehle questions select karo');
- if(isNativeApp()){
-  const blob=await getPdfBlob();if(!blob)return;
-  try{await nativeSaveFile(blob,pdfFileName());await logExport('download').catch(()=>{});toast('PDF save ho gaya ✓ — Documents/BijliManager/ me milega');}
-  catch(e){
-   try{await nativeShareFile(blob,pdfFileName());toast('Save nahi hua — Share sheet khol diya, wahan se Save karo');}
-   catch(e2){toast('Save nahi hua: '+(e.message||e));}
-  }
-  return;
- }
- /* Web / WebView: asli PDF blob banao aur download karo (window.print() WebView me kaam nahi karta) */
- const blob=await getPdfBlob();if(!blob)return;
- if(triggerDownload(blob,pdfFileName())){await logExport('download').catch(()=>{});toast('PDF download ho raha hai ✓');return;}
- const r=await sharePdfFile(blob,pdfFileName());
- if(r==='shared'){await logExport('download').catch(()=>{});toast('Download nahi hua — Share sheet khol diya, wahan se Save karo ✓');return;}
- if(r==='cancelled'){return;}
- toast('Download nahi ho paya — Share try karo');}
-async function sharePdf(){const list=selectedOrdered();if(!list.length)return toast('Pehle questions select karo');
- if(isNativeApp()){
-  const blob=await getPdfBlob();if(!blob)return;
-  try{await nativeShareFile(blob,pdfFileName());await logExport('share').catch(()=>{});toast('Share sheet khul gaya ✓');}
-  catch(e){toast('Share nahi hua: '+(e.message||e));}
-  return;
- }
- /* Web / WebView: asli PDF FILE share karo (pehle sirf text share hota tha — PDF nahi milta tha) */
- const blob=await getPdfBlob();if(!blob)return;
- const r=await sharePdfFile(blob,pdfFileName());
- if(r==='shared'){await logExport('share').catch(()=>{});toast('Share ho gaya ✓');return;}
- if(r==='cancelled'){return;}
- if(triggerDownload(blob,pdfFileName())){await logExport('share').catch(()=>{});toast('Direct share nahi hai — PDF download kar diya, use share karo ✓');return;}
- toast('Share nahi ho paya — Download karke share karo');}
+
+
 /* ================= CBT MODE — Computer Based Test (NEET style) ================= */
 /* state.cbt = active session; state.cbtPhase = 'setup' | 'start' | 'exam' | 'result' | 'results' */
 /* Results -> IndexedDB store 'cbtResults'; active test -> localStorage 'pcb_cbt_active' (resume). */
