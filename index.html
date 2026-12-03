@@ -3095,7 +3095,7 @@ const uq=(n,used)=>{let k=n,i=2;const m=/\.[^.]*$/.exec(n),ex=m&&m.index>0?m[0]:
 const fdate=()=>{const d=new Date(),M_=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return String(d.getDate()).padStart(2,'0')+M_[d.getMonth()]+d.getFullYear()};
 const EXK='bijli_pvt_ex';
 const PAPERS={A4:[595.28,841.89],A5:[419.53,595.28],Letter:[612,792]};
-const exDef=()=>({mode:'one',paper:'A4',ori:'auto',size:'real',scale:100,layout:1,fb:'stack',ql:'m',qv:78,colour:'color',copies:1,margin:28,label:1,border:0,crop:0,rot:1,gap:12});
+const exDef=()=>({mode:'one',paper:'A4',ori:'auto',size:'real',scale:100,layout:1,fb:'stack',ql:'m',qv:78,colour:'color',copies:1,margin:28,label:1,border:0,crop:0,rot:1,gap:12,posV:'middle',posH:'center'});
 let exCopies={};
 function exLoad(){try{const o=JSON.parse(localStorage.getItem(EXK)||'null');return Object.assign(exDef(),o||{})}catch(x){return exDef()}}
 function exSave(s){try{localStorage.setItem(EXK,JSON.stringify(s))}catch(x){}}
@@ -3105,7 +3105,7 @@ function exGet(){const g=id=>{const e=Q('#'+id);return e?e.value:null};
  s.scale=Math.min(200,Math.max(10,+(Q('#pv_xscale')||{}).value||100));
  s.layout=+(g('pv_xlay')||1);s.fb=g('pv_xfb')||s.fb;s.ql=g('pv_xq')||s.ql;
  s.qv=Math.min(100,Math.max(50,+(Q('#pv_xqv')||{}).value||78));
- s.colour=g('pv_xcol')||s.colour;s.copies=Math.min(5,Math.max(1,+(Q('#pv_xcop')||{}).value||1));const gv=Q('#pv_xgap');s.gap=gv?Math.min(60,Math.max(0,+gv.value)):12;
+ s.colour=g('pv_xcol')||s.colour;s.copies=Math.min(5,Math.max(1,+(Q('#pv_xcop')||{}).value||1));const gv=Q('#pv_xgap');s.gap=gv?Math.min(60,Math.max(0,+gv.value)):12;s.posV=(Q('#pv_xposv')||{}).value||'middle';s.posH=(Q('#pv_xposh')||{}).value||'center';
  s.margin=+(g('pv_xmarg')||28);s.label=Q('#pv_xlab')?Q('#pv_xlab').checked?1:0:1;s.border=Q('#pv_xbord')?Q('#pv_xbord').checked?1:0:0;
  s.crop=Q('#pv_xcrop')?Q('#pv_xcrop').checked?1:0:0;s.rot=Q('#pv_xrot')?Q('#pv_xrot').checked?1:0:1;
  exSave(s);return s}
@@ -3114,7 +3114,7 @@ function exApply(s){const set=(id,v)=>{const e=Q('#'+id);if(e)e.value=v};
  const sc=Q('#pv_xscale');if(sc)sc.value=s.scale;const sv=Q('#pv_xscalev');if(sv)sv.textContent=s.scale+'%';
  const qv=Q('#pv_xqv');if(qv)qv.value=s.qv;const qvv=Q('#pv_xqvv');if(qvv)qvv.textContent=s.qv+'%';
  const cp=Q('#pv_xcop');if(cp)cp.value=s.copies;
- const gp=Q('#pv_xgap');if(gp)gp.value=s.gap==null?12:s.gap;const gpv=Q('#pv_xgapv');if(gpv)gpv.textContent=(s.gap==null?12:s.gap)+' pt (~'+Math.round((s.gap==null?12:s.gap)*0.35)+' mm)';
+ const gp=Q('#pv_xgap');if(gp)gp.value=s.gap==null?12:s.gap;const gpv=Q('#pv_xgapv');if(gpv)gpv.textContent=(s.gap==null?12:s.gap)+' pt (~'+Math.round((s.gap==null?12:s.gap)*0.35)+' mm)';const pv=Q('#pv_xposv');if(pv)pv.value=s.posV||'middle';const ph=Q('#pv_xposh');if(ph)ph.value=s.posH||'center';exPosUI();
  const ck=(id,v)=>{const e=Q('#'+id);if(e)e.checked=!!v};
  ck('pv_xlab',s.label);ck('pv_xbord',s.border);ck('pv_xcrop',s.crop);ck('pv_xrot',s.rot)}
 /* size of one image inside a cell (cw x ch, in PDF points). real = card ka asli size 85.6mm = 243pt wide */
@@ -3164,6 +3164,8 @@ function exDlg(ids){
 <label>Layout — images per page<select id="pv_xlay" onchange="PVT.exCh()"><option value="1">1 per page</option><option value="2">2 per page</option><option value="4">4 per page</option></select></label>
 <label>Front + Back (2-page document)<select id="pv_xfb" onchange="PVT.exCh()"><option value="stack">One page — upar-neeche</option><option value="side">One page — side-by-side</option><option value="off">Separate pages</option></select></label>
 <label>Front-Back ke beech gap — 0 = bilkul paas <span id="pv_xgapv" class="mu">12 pt (~4 mm)</span><input id="pv_xgap" type="range" min="0" max="60" value="12" oninput="document.getElementById('pv_xgapv').textContent=this.value+' pt (~'+Math.round(this.value*0.35)+' mm)';PVT.exCh()"></label>
+<label>Image ki position — page pe kaha rakhna hai</label>
+<div id="pv_xpos" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 10px"><button type="button" class="g pqb" data-v="top" data-h="left" onclick="PVT.exPos('top','left')">↖ Top-Left</button><button type="button" class="g pqb" data-v="top" data-h="center" onclick="PVT.exPos('top','center')">↑ Top-Center</button><button type="button" class="g pqb" data-v="top" data-h="right" onclick="PVT.exPos('top','right')">↗ Top-Right</button><button type="button" class="g pqb" data-v="middle" data-h="left" onclick="PVT.exPos('middle','left')">← Middle-Left</button><button type="button" class="g pqb" data-v="middle" data-h="center" onclick="PVT.exPos('middle','center')">• Middle-Center</button><button type="button" class="g pqb" data-v="middle" data-h="right" onclick="PVT.exPos('middle','right')">→ Middle-Right</button><button type="button" class="g pqb" data-v="bottom" data-h="left" onclick="PVT.exPos('bottom','left')">↙ Bottom-Left</button><button type="button" class="g pqb" data-v="bottom" data-h="center" onclick="PVT.exPos('bottom','center')">↓ Bottom-Center</button><button type="button" class="g pqb" data-v="bottom" data-h="right" onclick="PVT.exPos('bottom','right')">↘ Bottom-Right</button></div><input id="pv_xposv" type="hidden" value="middle"><input id="pv_xposh" type="hidden" value="center">
 <label>Quality<select id="pv_xq" onchange="PVT.exCh()"><option value="o">Original</option><option value="h">High — print (300 DPI)</option><option value="m" selected>Medium — share (150 DPI)</option><option value="s">Small — WhatsApp (72 DPI)</option></select></label>
 <label>JPEG quality <span id="pv_xqvv" class="mu">78%</span><input id="pv_xqv" type="range" min="50" max="100" value="78" oninput="document.getElementById('pv_xqvv').textContent=this.value+'%';PVT.exCh()"></label>
 <label>Colour<select id="pv_xcol" onchange="PVT.exCh()"><option value="color">Colour</option><option value="bw">Black &amp; White</option><option value="clean">Auto Clean — brightness / safai</option></select></label>
@@ -3176,7 +3178,7 @@ function exDlg(ids){
 <p id="pv_xest" class="mu"></p>
 <div class="row"><button type="button" class="g pqb" onclick="PVT.exPrev()">Preview — full screen me dekho</button></div>
 <div id="pv_xprev" style="margin:8px 0"></div>
-<p id="pv_xe" class="w"></p><div class="row"><button type="button" class="g" onclick="PVT.cl()">Cancel</button><button type="button" id="pv_xb" onclick="PVT.exRun()">${I('filedown')}Create PDF</button></div>`);
+<p id="pv_xe" class="w"></p><div class="row"><button type="button" class="g" onclick="PVT.cl()">Cancel</button><button type="button" class="g" onclick="PVT.exReset()">Default</button><button type="button" id="pv_xb" onclick="PVT.exRun()">${I('filedown')}Create PDF</button></div>`);
  exApply(s);xl();exEst()}
 function xl(){const l=Q('#pv_xl');if(!l)return;l.innerHTML=exs.map((id,i)=>{const d=M.docs.find(x=>x.id==id),p=M.persons.find(x=>x.id==d.pid),n=d.pg.length;return`<div class="li" style="cursor:default;padding:8px 0"><span style="min-width:0"><b>${i+1}. ${E(d.n)}</b><br><span class="mu">${E(p?p.n:'-')} · ${n} page${n==1?'':'s'}</span></span><span class="pqb" style="gap:4px"><label class="mu" style="display:flex;gap:4px;align-items:center;margin:0">Copies <input type="number" min="1" max="5" value="${exCopies[id]||1}" style="width:52px;margin:0" onchange="PVT.exCopy('${id}',this.value)"></label><button type="button" class="g pqb pqic" aria-label="Move up" onclick="PVT.xmv(${i},-1)">${I('up')}</button><button type="button" class="g pqb pqic" aria-label="Move down" onclick="PVT.xmv(${i},1)">${I('down')}</button></span></div>`}).join('')}
 const xmv=(i,n)=>{const j=i+n;if(j<0||j>=exs.length)return;[exs[i],exs[j]]=[exs[j],exs[i]];xl();exEst()};
@@ -3184,6 +3186,9 @@ const exCopy=(id,v)=>{exCopies[id]=Math.min(5,Math.max(1,+v||1));exEst()};
 const exCopAll=v=>{exs.forEach(id=>exCopies[id]=v);xl()};
 const exCop=()=>{const v=Math.min(5,Math.max(1,+(Q('#pv_xcop')||{}).value||1));exs.forEach(id=>exCopies[id]=v);xl();exEst()};
 function exCh(){const s=exGet();exEst();return s}
+function exPosUI(){const v=(Q('#pv_xposv')||{}).value||'middle',h=(Q('#pv_xposh')||{}).value||'center';document.querySelectorAll('#pv_xpos button').forEach(b=>{const on=b.dataset.v==v&&b.dataset.h==h;b.style.background=on?'var(--am)':'';b.style.color=on?'#fff':''})}
+const exPos=(v,h)=>{const a=Q('#pv_xposv'),b=Q('#pv_xposh');if(a)a.value=v;if(b)b.value=h;exPosUI();exCh()};
+const exReset=()=>{const s=exDef();exSave(s);exCopies={};exs.forEach(id=>exCopies[id]=1);exApply(s);xl();exEst();const e=Q('#pv_xe');if(e)e.textContent='Default settings laga diye.';};
 function exEst(){const el=Q('#pv_xest');if(!el)return;const s=exGet();
  let pages=0,bytes=0;const f={o:1,h:.85,m:.45,s:.22}[s.ql]||.45;
  for(const id of exs){const d=M.docs.find(x=>x.id==id);if(!d)continue;const cp=exCopies[id]||1;
@@ -3259,7 +3264,8 @@ async function exBuildFresh(s,docs,say){
   const drawImg=(pg,im,cell,tag,d,fbFont,fr)=>{
    const lh=s.label?16:0;
    const r=fr||cellCalc(cell.w,Math.max(1,cell.h-lh),im.width,im.height,s.size,s.scale);
-   const dx=cell.x+(cell.w-r.w)/2,dy=cell.y+lh+(cell.h-lh-r.h)/2;
+   const dx=s.posH=='left'?cell.x:s.posH=='right'?cell.x+cell.w-r.w:cell.x+(cell.w-r.w)/2;
+   const dy=s.posV=='top'?cell.y+cell.h-r.h:s.posV=='bottom'?cell.y+lh:cell.y+lh+(cell.h-lh-r.h)/2;
    pg.drawImage(im,{x:dx,y:dy,width:r.w,height:r.h});
    if(s.border)pg.drawRectangle({x:dx-1,y:dy-1,width:r.w+2,height:r.h+2,borderColor:rgb(0,0,0),borderWidth:.75});
    if(s.label&&fbFont){const t=labelFor(d,tag);let tw=r.w;try{tw=fbFont.widthOfTextAtSize(t,9)}catch(e){}
@@ -3282,7 +3288,7 @@ async function exBuildFresh(s,docs,say){
       let r2=cellCalc((aw-gap)/2,ah,c.width,c.height,s.size,s.scale);
       let wb=r1.w+gap+r2.w;
       if(wb>aw){const k=aw/wb;r1={w:r1.w*k,h:r1.h*k};r2={w:r2.w*k,h:r2.h*k};wb=r1.w+gap+r2.w}
-      const bh=Math.max(r1.h,r2.h)+lh,y0=G+(ah-bh)/2,x0=G+(aw-wb)/2;
+      const bh=Math.max(r1.h,r2.h)+lh,y0=s.posV=='top'?G+ah-bh:s.posV=='bottom'?G:G+(ah-bh)/2,x0=s.posH=='left'?G:s.posH=='right'?G+aw-wb:G+(aw-wb)/2;
       drawImg(pg,a,{x:x0,y:y0,w:r1.w,h:r1.h+lh},'Front',d,fbFont,r1);
       drawImg(pg,c,{x:x0+r1.w+gap,y:y0,w:r2.w,h:r2.h+lh},'Back',d,fbFont,r2)}
      else{
@@ -3290,7 +3296,7 @@ async function exBuildFresh(s,docs,say){
       let r2=cellCalc(aw,ah,c.width,c.height,s.size,s.scale);
       let B=(r1.h+lh)+gap+(r2.h+lh);
       if(B>ah){const k=(ah-2*lh-gap)/(r1.h+r2.h);r1={w:r1.w*k,h:r1.h*k};r2={w:r2.w*k,h:r2.h*k};B=(r1.h+lh)+gap+(r2.h+lh)}
-      const y0=G+(ah-B)/2;
+      const y0=s.posV=='top'?G+ah-B:s.posV=='bottom'?G:G+(ah-B)/2;
       drawImg(pg,c,{x:G,y:y0,w:aw,h:r2.h+lh},'Back',d,fbFont,r2);
       drawImg(pg,a,{x:G,y:y0+(r2.h+lh)+gap,w:aw,h:r1.h+lh},'Front',d,fbFont,r1)}
      done+=2;prog();continue}
@@ -3388,7 +3394,7 @@ async function restRun(){
   dg(`<h3 class="pqh">${I('done')}Restore complete</h3><p>${added} document(s) added${dup?', '+dup+' duplicate(s) skipped':''}.</p><div class="row"><button type="button" onclick="PVT.cl();go()">OK</button></div>`);go()}
  catch(x){if(!prev){KEY=null;M=null;try{await iclr('blob')}catch(y){}}else M=oldM;b.disabled=false;er.textContent='Restore stopped midway: '+(x.message||x)}}
 
-return{view,open,back,leave,on,idx,lock,setup,unlock,forgot,pick,pickCat,pickExp,clrF,search,tog,selAll,selNone,pForm,pSave,pDel,dForm,addF,rmP,rmOld,mvP,dSave,show,pgOut,dDel,exDlg,xmv,exRun,exCh,exPrev,exCopy,exCop,exEst,send,save,bkZip,bkJson,cloudUp,cloudDown,unPdf,unSaved,restPick,restRun,cl}
+return{view,open,back,leave,on,idx,lock,setup,unlock,forgot,pick,pickCat,pickExp,clrF,search,tog,selAll,selNone,pForm,pSave,pDel,dForm,addF,rmP,rmOld,mvP,dSave,show,pgOut,dDel,exDlg,xmv,exRun,exCh,exPrev,exCopy,exCop,exEst,exPos,exReset,send,save,bkZip,bkJson,cloudUp,cloudDown,unPdf,unSaved,restPick,restRun,cl}
 })();
 </script><script>/* ===== Cloud sync (Supabase) : login + auto save/load, local-first. Token/session backup me nahi jata ===== */
 window.CLD=(()=>{
