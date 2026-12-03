@@ -3172,7 +3172,7 @@ function exDlg(ids){
 <label style="display:flex;gap:10px;align-items:center"><input id="pv_xcrop" type="checkbox" style="width:auto;margin:0" onchange="PVT.exCh()"> Auto-crop — photo ka extra white border kaato</label>
 <label style="display:flex;gap:10px;align-items:center"><input id="pv_xrot" type="checkbox" style="width:auto;margin:0" checked onchange="PVT.exCh()"> Auto-rotate — tedha photo seedha karo</label>
 <p id="pv_xest" class="mu"></p>
-<div class="row"><button type="button" class="g pqb" onclick="PVT.exPrev()">Preview — A4 pe kaisa dikhega</button></div>
+<div class="row"><button type="button" class="g pqb" onclick="PVT.exPrev()">Preview — full screen me dekho</button></div>
 <div id="pv_xprev" style="margin:8px 0"></div>
 <p id="pv_xe" class="w"></p><div class="row"><button type="button" class="g" onclick="PVT.cl()">Cancel</button><button type="button" id="pv_xb" onclick="PVT.exRun()">${I('filedown')}Create PDF</button></div>`);
  exApply(s);xl();exEst()}
@@ -3189,30 +3189,61 @@ function exEst(){const el=Q('#pv_xest');if(!el)return;const s=exGet();
   const imgs=d.pg.filter(g=>g.ty!='application/pdf').length,pdfs=d.pg.length-imgs;
   if(d.pg.length==2&&imgs==2&&s.fb!='off')pages+=1*cp;else pages+=(Math.ceil(imgs/Math.max(1,+s.layout||1))+pdfs)*cp}
  el.textContent='Lagbhag '+pages+' page'+(pages==1?'':'s')+' · file lagbhag '+MB(Math.max(1,Math.round(bytes)))+' (andaza) · PDF wale documents waise ke waise rahenge.'}
-async function exPrev(){const box=Q('#pv_xprev');if(!box)return;box.innerHTML='<p class="mu">Preview bana rahe hain…</p>';
- try{const s=exGet();const d=exs.map(id=>M.docs.find(x=>x.id==id)).find(x=>x&&x.pg.some(g=>g.ty!='application/pdf'));
-  if(!d){box.innerHTML='<p class="mu">Preview sirf photo wale documents ke liye hai — PDF wale waise ke waise rahenge.</p>';return}
-  const g=d.pg.find(x=>x.ty!='application/pdf'),u=await getF(g.id);
-  const qm={o:[4000,.92],h:[2480,.92],m:[1600,s.qv/100],s:[1100,s.qv/100]}[s.ql]||[1600,.78];
-  const pr=await procImg(new Blob([u],{type:g.ty}),900,qm[1],{colour:s.colour,crop:!!s.crop,rot:!!s.rot});
-  const pd=PAPERS[s.paper]||PAPERS.A4;let W=pd[0],H=pd[1];
-  if(s.ori=='landscape'||(s.ori=='auto'&&s.fb=='side'&&d.pg.length==2))[W,H]=[H,W];
-  const sc=200/W,cv=document.createElement('canvas');cv.width=200;cv.height=Math.round(H*sc);
-  cv.style.cssText='width:200px;max-width:100%;border:1px solid var(--br);border-radius:8px;background:#fff';
-  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);
-  const G=s.margin*sc,r=cellCalc((W-2*s.margin)*sc,(H-2*s.margin-(s.label?18:0))*sc,pr.w,pr.h,s.size,s.scale);
-  const iw=await loadImg(pr.blob),dx=G+((W-2*s.margin)*sc-r.w)/2,dy=G+((H-2*s.margin-(s.label?18:0))*sc-r.h)/2;
-  x.drawImage(iw,dx,dy,r.w,r.h);
-  if(s.border){x.strokeStyle='#333';x.lineWidth=1;x.strokeRect(dx-.5,dy-.5,r.w+1,r.h+1)}
-  if(s.label){x.fillStyle='#333';x.font='9px system-ui,sans-serif';x.textAlign='center';x.fillText((d0(d)).slice(0,34),cv.width/2,dy+r.h+11)}
-  box.innerHTML='';box.appendChild(cv);
-  const cap=document.createElement('p');cap.className='mu';cap.textContent='Preview — '+s.paper+' '+(W>H?'Landscape':'Portrait')+' · '+s.size+' · '+(s.layout)+' per page';box.appendChild(cap)}
- catch(x){box.innerHTML='<p class="w">Preview nahi ban paya: '+E(x.message||x)+'</p>'}}
+let exCache=null;
+async function exBuildAll(s,say){
+ const docs=exs.map(id=>M.docs.find(x=>x.id==id)).filter(Boolean);
+ const fp=JSON.stringify(docs.map(d=>({id:d.id,n:d.n,pid:d.pid,cat:d.cat,pg:d.pg})));
+ const key=JSON.stringify([s,exs,exCopies,fp]);
+ if(exCache&&exCache.key===key)return exCache.out;
+ if(say)say('Loading library…');
+ const out=await exBuildFresh(s,docs,say);
+ exCache={key,out};return out}
+async function exPrev(){
+ const say=t=>{const e=Q('#pv_xe');if(e)e.textContent=t};
+ const box=Q('#pv_xprev');if(box)box.innerHTML='<p class="mu">Preview bana rahe hain — ye wahi PDF hai jo banega…</p>';
+ try{const s=exGet();
+  const out=await exBuildAll(s,say);
+  let u8=new Uint8Array(await out.blob.arrayBuffer()),note='',total=1;
+  if(out.name.toLowerCase().endsWith('.zip')){await JZL();const z=await JSZip.loadAsync(u8);const names=Object.keys(z.files).filter(n=>n.toLowerCase().endsWith('.pdf'));total=names.length||1;
+   if(!names.length){if(box)box.innerHTML='<p class="mu">ZIP me sirf original PDF files hain (merge nahi ho paye) — preview nahi dikh sakta.</p>';return}
+   u8=new Uint8Array(await z.file(names[0]).async('uint8array'));note='ZIP — '+names[0]+' · kul '+total+' PDF';}
+  await PJL();const doc=await pdfjsLib.getDocument({data:u8.slice()}).promise;pdocs.push(doc);
+  const n=doc.numPages,cap=Math.min(n,20);
+  const host=Q('#pvd')||document.body;
+  let ov=document.getElementById('pv_xfull');if(ov)ov.remove();
+  ov=document.createElement('div');ov.id='pv_xfull';
+  ov.style.cssText='position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;background:#111;color:#fff';
+  ov.innerHTML='<div style="flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px;background:#000;border-bottom:1px solid #ffffff22"><button type="button" id="pv_xfx" style="background:#ffffff1a;color:#fff;border:0;border-radius:10px;padding:8px 14px;font:600 14px system-ui">‹ Back</button><b id="pv_xft" style="flex:1;font:600 14px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Preview</b><button type="button" id="pv_xfz0" style="background:#ffffff1a;color:#fff;border:0;border-radius:10px;padding:8px 12px;font:600 14px system-ui">−</button><button type="button" id="pv_xfz1" style="background:#ffffff1a;color:#fff;border:0;border-radius:10px;padding:8px 12px;font:600 14px system-ui">+</button></div><div id="pv_xfs" style="flex:1;overflow:auto;padding:12px;-webkit-overflow-scrolling:touch"><p style="color:#ccc;font:13px system-ui">Pages bana rahe hain…</p></div>';
+  host.appendChild(ov);
+  const close=()=>{ov.remove();if(say)say('');if(box)box.innerHTML='<p class="mu">Preview dekha gaya — badlav karna ho to setting badal ke dobara Preview dabao.</p>'};
+  ov.querySelector('#pv_xfx').onclick=close;
+  let zoom=1;
+  const applyZoom=()=>{ov.querySelectorAll('#pv_xfs canvas').forEach(c=>{c.style.width=(c._w*zoom)+'px'})};
+  ov.querySelector('#pv_xfz0').onclick=()=>{zoom=Math.max(.5,zoom-.25);applyZoom()};
+  ov.querySelector('#pv_xfz1').onclick=()=>{zoom=Math.min(2.5,zoom+.25);applyZoom()};
+  ov.querySelector('#pv_xft').textContent='Preview · '+n+' page'+(n==1?'':'s')+(note?' · '+note:'');
+  const sc=ov.querySelector('#pv_xfs');sc.innerHTML='';
+  const baseW=Math.min(760,Math.max(320,window.innerWidth-24));
+  for(let k=1;k<=cap;k++){
+   const pg=await doc.getPage(k),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:baseW/v0.width});
+   const c=document.createElement('canvas');c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);c._w=baseW;
+   c.style.cssText='display:block;width:'+baseW+'px;max-width:100%;background:#fff;border-radius:6px;margin:0 auto 6px';
+   await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;
+   const lb=document.createElement('p');lb.style.cssText='text-align:center;color:#bbb;font:12px system-ui;margin:0 0 14px';lb.textContent='Page '+k+' / '+n;sc.appendChild(c);sc.appendChild(lb);
+   if(say)say('Preview… '+k+'/'+cap)}
+  if(n>cap){const m=document.createElement('p');m.style.cssText='text-align:center;color:#bbb;font:13px system-ui';m.textContent='Aur '+(n-cap)+' pages bhi hain — Create PDF karke poora dekh sakte ho.';sc.appendChild(m)}
+  if(say)say('');sc.scrollTop=0}
+ catch(x){const box2=Q('#pv_xprev');if(box2)box2.innerHTML='<p class="w">Preview nahi ban paya: '+E(x.message||x)+'</p>';const e=Q('#pv_xe');if(e)e.textContent=''}}
 async function exRun(){
- const er=Q('#pv_xe'),b=Q('#pv_xb'),s=exGet();if(b)b.disabled=true;if(er)er.textContent='Loading library…';
+ const er=Q('#pv_xe'),b=Q('#pv_xb'),s=exGet();if(b)b.disabled=true;
+ const say=t=>{if(er)er.textContent=t};
+ try{const out=await exBuildAll(s,say);
+  dg(`<h3>PDF ready</h3><p class="mu">${E(out.name)} · ${MB(out.blob.size)}</p>${out.exN?`<p class="w">${out.exN} password-protected PDF(s) could not be merged; the original file(s) are included separately in the ZIP.</p>`:''}<div class="row"><button type="button" onclick="PVT.send()">${I('share')}Share</button><button type="button" class="g" onclick="PVT.save()">${I('download')}Download</button><button type="button" class="g" onclick="PVT.cl()">Close</button></div>`)}
+ catch(x){if(b)b.disabled=false;if(er)er.textContent=x.message||String(x)}}
+
+async function exBuildFresh(s,docs,say){
  try{await PLL();const P=PDFLib.PDFDocument,{rgb,StandardFonts}=PDFLib;
-  const docs=exs.map(id=>M.docs.find(x=>x.id==id)).filter(Boolean);
-  const pd=PAPERS[s.paper]||PAPERS.A4;let W0=pd[0],H0=pd[1];
+   const pd=PAPERS[s.paper]||PAPERS.A4;let W0=pd[0],H0=pd[1];
   const land=s.ori=='landscape'||(s.ori=='auto'&&s.fb=='side'&&docs.some(d=>d.pg.length==2&&d.pg.every(g=>g.ty!='application/pdf')));
   const W=land?Math.max(W0,H0):Math.min(W0,H0),H=land?Math.min(W0,H0):Math.max(W0,H0),G=s.margin;
   const qm={o:[4000,.92],h:[2480,.92],m:[1600,s.qv/100],s:[1100,s.qv/100]}[s.ql]||[1600,.78];
@@ -3221,21 +3252,22 @@ async function exRun(){
    const pr=await procImg(new Blob([u],{type:g.ty}),qm[0],s.ql=='o'?s.qv/100:qm[1],{colour:s.colour,crop:!!s.crop,rot:!!s.rot});
    return pdf.embedJpg(new Uint8Array(await pr.blob.arrayBuffer()))};
   const extras=[];let done=0;const total=docs.reduce((a,d)=>a+d.pg.length*(exCopies[d.id]||1),0);
-  const say=()=>{if(er)er.textContent='Creating PDF… '+done+'/'+total};
+  const prog=()=>{if(say)say('Creating PDF… '+done+'/'+total)};
   const labelFor=(d,tag)=>{let t=d0(d)+(tag?' · '+tag:'');return t.length>52?t.slice(0,49)+'…':t};
-  const drawImg=(pg,im,cell,tag,d,fbFont)=>{const labH=s.label?18:0;
-   const r=cellCalc(cell.w,cell.h-labH,im.width,im.height,s.size,s.scale);
-   const dx=cell.x+(cell.w-r.w)/2,dy=cell.y+cell.h-labH-r.h;
+  const drawImg=(pg,im,cell,tag,d,fbFont)=>{
+   const r=cellCalc(cell.w,cell.h,im.width,im.height,s.size,s.scale);
+   const dx=cell.x+(cell.w-r.w)/2,dy=cell.y+(cell.h-r.h)/2;
    pg.drawImage(im,{x:dx,y:dy,width:r.w,height:r.h});
    if(s.border)pg.drawRectangle({x:dx-1,y:dy-1,width:r.w+2,height:r.h+2,borderColor:rgb(0,0,0),borderWidth:.75});
-   if(s.label&&fbFont)pg.drawText(labelFor(d,tag),{x:cell.x,y:cell.y+4,size:9,font:fbFont,color:rgb(.25,.25,.25),maxWidth:cell.w})};
+   if(s.label&&fbFont){const t=labelFor(d,tag);let tw=r.w;try{tw=fbFont.widthOfTextAtSize(t,9)}catch(e){}
+    pg.drawText(t,{x:dx+Math.max(0,(r.w-tw)/2),y:Math.max(4,dy-13),size:9,font:fbFont,color:rgb(.25,.25,.25),maxWidth:Math.max(r.w,cell.w)})}};
   const buildPdf=async(list)=>{const pdf=await P.create();
    let fbFont=null;try{fbFont=await pdf.embedFont(StandardFonts.Helvetica)}catch(e){}
    let pool=[];
    const flush=async()=>{if(!pool.length)return;const per=Math.max(1,+s.layout||1);
     for(let i=0;i<pool.length;i+=per){const chunk=pool.slice(i,i+per),pg=pdf.addPage([W,H]);
      for(let k=0;k<chunk.length;k++){const cell=cellRect(k,per,W,H,G),it=chunk[k];
-      const im=await emb(pdf,it.g);drawImg(pg,im,cell,'',it.d,fbFont);done++;say()}}
+      const im=await emb(pdf,it.g);drawImg(pg,im,cell,'',it.d,fbFont);done++;prog()}}
     pool=[]};
    for(const d of list){
     const imgs=d.pg.filter(g=>g.ty!='application/pdf');
@@ -3243,12 +3275,12 @@ async function exRun(){
      const a=await emb(pdf,d.pg[0]),c=await emb(pdf,d.pg[1]),pg=pdf.addPage([W,H]);
      if(s.fb=='side'){const cw2=(W-2*G-8)/2;drawImg(pg,a,{x:G,y:G,w:cw2,h:H-2*G},'Front',d,fbFont);drawImg(pg,c,{x:G+cw2+8,y:G,w:cw2,h:H-2*G},'Back',d,fbFont)}
      else{const hh=(H-2*G-8)/2;drawImg(pg,a,{x:G,y:H-G-hh,w:W-2*G,h:hh},'Front',d,fbFont);drawImg(pg,c,{x:G,y:G,w:W-2*G,h:hh},'Back',d,fbFont)}
-     done+=2;say();continue}
+     done+=2;prog();continue}
     for(const g of d.pg){
      if(g.ty=='application/pdf'){await flush();const raw=await getF(g.id);let ok=!g.en;
       if(ok){try{const src=await P.load(raw),cp=await pdf.copyPages(src,src.getPageIndices());cp.forEach(x=>pdf.addPage(x))}catch(x){ok=false}}
       if(!ok)extras.push({name:fsn(d0(d))+' - page '+(d.pg.indexOf(g)+1)+'.pdf',u:raw});
-      done++;say()}
+      done++;prog()}
      else pool.push({d,g})}
    }
    await flush();return pdf};
@@ -3262,9 +3294,8 @@ async function exRun(){
     const pdf=await buildPdf(list);if(pdf.getPageCount()>0)z.file(uq(nm(d0(d))+'.pdf',used),await pdf.save())}
    extras.forEach(x=>z.file(uq(x.name,used),x.u));
    LAST={name:'PvtDocs-'+fdate()+'.zip',blob:await z.generateAsync({type:'blob',compression:'STORE'})}}
-  const exN=extras.length;
-  dg(`<h3>PDF ready</h3><p class="mu">${E(LAST.name)} · ${MB(LAST.blob.size)}</p>${exN?`<p class="w">${exN} password-protected PDF(s) could not be merged; the original file(s) are included separately in the ZIP.</p>`:''}<div class="row"><button type="button" onclick="PVT.send()">${I('share')}Share</button><button type="button" class="g" onclick="PVT.save()">${I('download')}Download</button><button type="button" class="g" onclick="PVT.cl()">Close</button></div>`)}
- catch(x){if(b)b.disabled=false;if(er)er.textContent='Could not create PDF: '+(x.message||x)}}
+  return{name:LAST.name,blob:LAST.blob,exN:extras.length}}
+ catch(x){throw new Error('Could not create PDF: '+(x.message||x))}}
 const d0=d=>{const p=M.persons.find(x=>x.id==d.pid);return(p?p.n+' - ':'')+d.n};
 
 /* ---- send / save a prepared file ---- */
