@@ -3089,41 +3089,182 @@ async function pgOut(id,i){const d=M.docs.find(x=>x.id==id),g=d.pg[i];try{const 
 async function dDel(id){const d=M.docs.find(x=>x.id==id);if(!d||!confirm('Delete '+d.n+'?'))return;
  try{for(const g of d.pg)await idel('blob',g.id);M.docs=M.docs.filter(x=>x.id!=id);st.sel.delete(id);await saveM();cl();go()}catch(x){alert('Could not delete: '+(x.message||x))}}
 
-/* ---- export PDF ---- */
+/* ---- export PDF (advanced: paper size, real size, layout, copies, quality, preview) ---- */
 const fsn=s=>String(s).replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').trim()||'file';
 const uq=(n,used)=>{let k=n,i=2;const m=/\.[^.]*$/.exec(n),ex=m&&m.index>0?m[0]:'',b=ex?n.slice(0,-ex.length):n;while(used.has(k.toLowerCase()))k=b+' ('+(i++)+')'+ex;used.add(k.toLowerCase());return k};
 const fdate=()=>{const d=new Date(),M_=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return String(d.getDate()).padStart(2,'0')+M_[d.getMonth()]+d.getFullYear()};
+const EXK='bijli_pvt_ex';
+const PAPERS={A4:[595.28,841.89],A5:[419.53,595.28],Letter:[612,792]};
+const exDef=()=>({mode:'one',paper:'A4',ori:'auto',size:'real',scale:100,layout:1,fb:'stack',ql:'m',qv:78,colour:'color',copies:1,margin:28,label:1,border:0,crop:0,rot:1});
+let exCopies={};
+function exLoad(){try{const o=JSON.parse(localStorage.getItem(EXK)||'null');return Object.assign(exDef(),o||{})}catch(x){return exDef()}}
+function exSave(s){try{localStorage.setItem(EXK,JSON.stringify(s))}catch(x){}}
+function exGet(){const g=id=>{const e=Q('#'+id);return e?e.value:null};
+ const s=exDef();
+ s.mode=g('pv_xm')||s.mode;s.paper=g('pv_xpaper')||s.paper;s.ori=g('pv_xori')||s.ori;s.size=g('pv_xsize')||s.size;
+ s.scale=Math.min(200,Math.max(10,+(Q('#pv_xscale')||{}).value||100));
+ s.layout=+(g('pv_xlay')||1);s.fb=g('pv_xfb')||s.fb;s.ql=g('pv_xq')||s.ql;
+ s.qv=Math.min(100,Math.max(50,+(Q('#pv_xqv')||{}).value||78));
+ s.colour=g('pv_xcol')||s.colour;s.copies=Math.min(5,Math.max(1,+(Q('#pv_xcop')||{}).value||1));
+ s.margin=+(g('pv_xmarg')||28);s.label=Q('#pv_xlab')?Q('#pv_xlab').checked?1:0:1;s.border=Q('#pv_xbord')?Q('#pv_xbord').checked?1:0:0;
+ s.crop=Q('#pv_xcrop')?Q('#pv_xcrop').checked?1:0:0;s.rot=Q('#pv_xrot')?Q('#pv_xrot').checked?1:0:1;
+ exSave(s);return s}
+function exApply(s){const set=(id,v)=>{const e=Q('#'+id);if(e)e.value=v};
+ set('pv_xm',s.mode);set('pv_xpaper',s.paper);set('pv_xori',s.ori);set('pv_xsize',s.size);set('pv_xlay',s.layout);set('pv_xfb',s.fb);set('pv_xq',s.ql);set('pv_xcol',s.colour);set('pv_xmarg',s.margin);
+ const sc=Q('#pv_xscale');if(sc)sc.value=s.scale;const sv=Q('#pv_xscalev');if(sv)sv.textContent=s.scale+'%';
+ const qv=Q('#pv_xqv');if(qv)qv.value=s.qv;const qvv=Q('#pv_xqvv');if(qvv)qvv.textContent=s.qv+'%';
+ const cp=Q('#pv_xcop');if(cp)cp.value=s.copies;
+ const ck=(id,v)=>{const e=Q('#'+id);if(e)e.checked=!!v};
+ ck('pv_xlab',s.label);ck('pv_xbord',s.border);ck('pv_xcrop',s.crop);ck('pv_xrot',s.rot)}
+/* size of one image inside a cell (cw x ch, in PDF points). real = card ka asli size 85.6mm = 243pt wide */
+function cellCalc(cw,ch,iw,ih,size,scale){const k=Math.min(200,Math.max(10,scale||100))/100;
+ if(size=='real'){let w=Math.min(cw,243*k),h=w*ih/iw;if(h>ch){h=ch;w=h*iw/ih}return{w,h}}
+ if(size=='width'){let w=cw,h=w*ih/iw;if(h>ch){h=ch;w=h*iw/ih}return{w,h}}
+ if(size=='height'){let h=ch,w=h*iw/ih;if(w>cw){w=cw;h=w*ih/iw}return{w,h}}
+ const s=Math.min(cw/iw,ch/ih),f=size=='custom'?k:1;return{w:iw*s*f,h:ih*s*f}}
+function cellRect(k,per,W,H,G){if(per==2){const h=(H-2*G-8)/2;return k==0?{x:G,y:H-G-h,w:W-2*G,h}:{x:G,y:G,w:W-2*G,h}}
+ if(per==4){const w=(W-2*G-8)/2,h=(H-2*G-8)/2,col=k%2,row=Math.floor(k/2);return{x:G+col*(w+8),y:row==0?H-G-h:G,w,h}}
+ return{x:G,y:G,w:W-2*G,h:H-2*G}}
+/* photo process: resize by DPI, B&W / auto-clean, auto-crop white border, auto-rotate (EXIF) */
+async function procImg(blob,max,q,o){o=o||{};
+ let img;
+ if(o.rot&&typeof createImageBitmap=='function'){try{img=await createImageBitmap(blob,{imageOrientation:'from-image'})}catch(x){img=await loadImg(blob)}}
+ else img=await loadImg(blob);
+ const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
+ const s=Math.min(1,max/Math.max(iw,ih));
+ let cw=Math.max(1,Math.round(iw*s)),ch=Math.max(1,Math.round(ih*s));
+ const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+ let c=mk(cw,ch);let x=c.getContext('2d',{willReadFrequently:true});
+ x.fillStyle='#fff';x.fillRect(0,0,cw,ch);
+ const filt=[];if(o.colour=='bw')filt.push('grayscale(1)');if(o.colour=='clean')filt.push('contrast(1.12) brightness(1.06) saturate(1.05)');
+ if(filt.length){try{x.filter=filt.join(' ')}catch(e){}}
+ x.drawImage(img,0,0,cw,ch);try{x.filter='none'}catch(e){}
+ if(o.crop){try{const d=x.getImageData(0,0,cw,ch).data;
+  const bg=(px,py)=>{const k=(py*cw+px)*4;return d[k]>242&&d[k+1]>242&&d[k+2]>242};
+  let t=0;while(t<ch-8){let all=true;for(let px=0;px<cw;px+=4){if(!bg(px,t)){all=false;break}}if(!all)break;t++}
+  let b=ch-1;while(b>8){let all=true;for(let px=0;px<cw;px+=4){if(!bg(px,b)){all=false;break}}if(!all)break;b--}
+  let l=0;while(l<cw-8){let all=true;for(let py=0;py<ch;py+=4){if(!bg(l,py)){all=false;break}}if(!all)break;l++}
+  let r=cw-1;while(r>8){let all=true;for(let py=0;py<ch;py+=4){if(!bg(r,py)){all=false;break}}if(!all)break;r--}
+  if(r-l>cw*0.3&&b-t>ch*0.3&&(t>4||b<ch-5||l>4||r<cw-5)){const pad=6,nx=Math.max(0,l-pad),ny=Math.max(0,t-pad),nw=Math.min(cw-nx,r-l+pad*2),nh=Math.min(ch-ny,b-t+pad*2);
+   const c2=mk(nw,nh),x2=c2.getContext('2d');x2.fillStyle='#fff';x2.fillRect(0,0,nw,nh);x2.drawImage(c,nx,ny,nw,nh,0,0,nw,nh);c=c2;cw=nw;ch=nh}}
+ catch(e){}}
+ const out=await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('Photo conversion failed')),'image/jpeg',q));
+ return{blob:out,w:cw,h:ch}}
 function exDlg(ids){
  exs=(ids||[...st.sel]).filter(id=>M.docs.some(d=>d.id==id));
  if(!exs.length){alert('Select some documents first (tick them)');return}
+ const s=exLoad();exCopies={};exs.forEach(id=>exCopies[id]=s.copies||1);
  dg(`<h3>Export PDF</h3><div id="pv_xl"></div>
-<label>Mode<select id="pv_xm"><option value="one">Single PDF</option><option value="many">Separate PDFs (in a ZIP)</option></select></label>
-<label>Quality<select id="pv_xq"><option value="o">Original</option><option value="m" selected>Medium (smaller file)</option><option value="s">Small (smallest file)</option></select></label>
-<label style="display:flex;gap:10px;align-items:center"><input id="pv_x2" type="checkbox" style="width:auto;margin:0" checked> Put 2-page documents (Aadhaar Front+Back) on one A4 page</label>
+<label>Mode<select id="pv_xm" onchange="PVT.exCh()"><option value="one">Single PDF</option><option value="many">Separate PDFs (in a ZIP)</option></select></label>
+<label>Paper size<select id="pv_xpaper" onchange="PVT.exCh()"><option value="A4">A4</option><option value="A5">A5</option><option value="Letter">Letter</option></select></label>
+<label>Orientation<select id="pv_xori" onchange="PVT.exCh()"><option value="auto">Auto</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+<label>Size on paper<select id="pv_xsize" onchange="PVT.exCh()"><option value="real">Real size — card asli size me (Aadhaar 8.6 cm)</option><option value="fit">Fit to page — poora page bhar ke</option><option value="width">Fit width</option><option value="height">Fit height</option><option value="custom">Custom % (slider)</option></select></label>
+<label>Size % <span id="pv_xscalev" class="mu">100%</span><input id="pv_xscale" type="range" min="10" max="200" value="100" oninput="document.getElementById('pv_xscalev').textContent=this.value+'%';PVT.exCh()"></label>
+<label>Layout — images per page<select id="pv_xlay" onchange="PVT.exCh()"><option value="1">1 per page</option><option value="2">2 per page</option><option value="4">4 per page</option></select></label>
+<label>Front + Back (2-page document)<select id="pv_xfb" onchange="PVT.exCh()"><option value="stack">One page — upar-neeche</option><option value="side">One page — side-by-side</option><option value="off">Separate pages</option></select></label>
+<label>Quality<select id="pv_xq" onchange="PVT.exCh()"><option value="o">Original</option><option value="h">High — print (300 DPI)</option><option value="m" selected>Medium — share (150 DPI)</option><option value="s">Small — WhatsApp (72 DPI)</option></select></label>
+<label>JPEG quality <span id="pv_xqvv" class="mu">78%</span><input id="pv_xqv" type="range" min="50" max="100" value="78" oninput="document.getElementById('pv_xqvv').textContent=this.value+'%';PVT.exCh()"></label>
+<label>Colour<select id="pv_xcol" onchange="PVT.exCh()"><option value="color">Colour</option><option value="bw">Black &amp; White</option><option value="clean">Auto Clean — brightness / safai</option></select></label>
+<label>Copies (har document ki)<select id="pv_xcop" onchange="PVT.exCop()"><option value="1">1 copy</option><option value="2">2 copies</option><option value="3">3 copies</option><option value="4">4 copies</option><option value="5">5 copies</option></select></label>
+<label>Margin<select id="pv_xmarg" onchange="PVT.exCh()"><option value="14">Small</option><option value="28">Normal</option><option value="42">Large</option></select></label>
+<label style="display:flex;gap:10px;align-items:center"><input id="pv_xlab" type="checkbox" style="width:auto;margin:0" checked onchange="PVT.exCh()"> Name likho har photo ke neeche</label>
+<label style="display:flex;gap:10px;align-items:center"><input id="pv_xbord" type="checkbox" style="width:auto;margin:0" onchange="PVT.exCh()"> Border (halki line) photo ke aas-paas</label>
+<label style="display:flex;gap:10px;align-items:center"><input id="pv_xcrop" type="checkbox" style="width:auto;margin:0" onchange="PVT.exCh()"> Auto-crop — photo ka extra white border kaato</label>
+<label style="display:flex;gap:10px;align-items:center"><input id="pv_xrot" type="checkbox" style="width:auto;margin:0" checked onchange="PVT.exCh()"> Auto-rotate — tedha photo seedha karo</label>
+<p id="pv_xest" class="mu"></p>
+<div class="row"><button type="button" class="g pqb" onclick="PVT.exPrev()">Preview — A4 pe kaisa dikhega</button></div>
+<div id="pv_xprev" style="margin:8px 0"></div>
 <p id="pv_xe" class="w"></p><div class="row"><button type="button" class="g" onclick="PVT.cl()">Cancel</button><button type="button" id="pv_xb" onclick="PVT.exRun()">${I('filedown')}Create PDF</button></div>`);
- xl()}
-function xl(){const l=Q('#pv_xl');if(!l)return;l.innerHTML=exs.map((id,i)=>{const d=M.docs.find(x=>x.id==id),p=M.persons.find(x=>x.id==d.pid),n=d.pg.length;return`<div class="li" style="cursor:default;padding:8px 0"><span style="min-width:0"><b>${i+1}. ${E(d.n)}</b><br><span class="mu">${E(p?p.n:'-')} · ${n} page${n==1?'':'s'}</span></span><span class="pqb" style="gap:4px"><button type="button" class="g pqb pqic" aria-label="Move up" onclick="PVT.xmv(${i},-1)">${I('up')}</button><button type="button" class="g pqb pqic" aria-label="Move down" onclick="PVT.xmv(${i},1)">${I('down')}</button></span></div>`}).join('')}
-const xmv=(i,n)=>{const j=i+n;if(j<0||j>=exs.length)return;[exs[i],exs[j]]=[exs[j],exs[i]];xl()};
+ exApply(s);xl();exEst()}
+function xl(){const l=Q('#pv_xl');if(!l)return;l.innerHTML=exs.map((id,i)=>{const d=M.docs.find(x=>x.id==id),p=M.persons.find(x=>x.id==d.pid),n=d.pg.length;return`<div class="li" style="cursor:default;padding:8px 0"><span style="min-width:0"><b>${i+1}. ${E(d.n)}</b><br><span class="mu">${E(p?p.n:'-')} · ${n} page${n==1?'':'s'}</span></span><span class="pqb" style="gap:4px"><label class="mu" style="display:flex;gap:4px;align-items:center;margin:0">Copies <input type="number" min="1" max="5" value="${exCopies[id]||1}" style="width:52px;margin:0" onchange="PVT.exCopy('${id}',this.value)"></label><button type="button" class="g pqb pqic" aria-label="Move up" onclick="PVT.xmv(${i},-1)">${I('up')}</button><button type="button" class="g pqb pqic" aria-label="Move down" onclick="PVT.xmv(${i},1)">${I('down')}</button></span></div>`}).join('')}
+const xmv=(i,n)=>{const j=i+n;if(j<0||j>=exs.length)return;[exs[i],exs[j]]=[exs[j],exs[i]];xl();exEst()};
+const exCopy=(id,v)=>{exCopies[id]=Math.min(5,Math.max(1,+v||1));exEst()};
+const exCopAll=v=>{exs.forEach(id=>exCopies[id]=v);xl()};
+const exCop=()=>{const v=Math.min(5,Math.max(1,+(Q('#pv_xcop')||{}).value||1));exs.forEach(id=>exCopies[id]=v);xl();exEst()};
+function exCh(){const s=exGet();exEst();return s}
+function exEst(){const el=Q('#pv_xest');if(!el)return;const s=exGet();
+ let pages=0,bytes=0;const f={o:1,h:.85,m:.45,s:.22}[s.ql]||.45;
+ for(const id of exs){const d=M.docs.find(x=>x.id==id);if(!d)continue;const cp=exCopies[id]||1;
+  bytes+=d.pg.reduce((a,g)=>a+g.sz,0)*f*cp;
+  const imgs=d.pg.filter(g=>g.ty!='application/pdf').length,pdfs=d.pg.length-imgs;
+  if(d.pg.length==2&&imgs==2&&s.fb!='off')pages+=1*cp;else pages+=(Math.ceil(imgs/Math.max(1,+s.layout||1))+pdfs)*cp}
+ el.textContent='Lagbhag '+pages+' page'+(pages==1?'':'s')+' · file lagbhag '+MB(Math.max(1,Math.round(bytes)))+' (andaza) · PDF wale documents waise ke waise rahenge.'}
+async function exPrev(){const box=Q('#pv_xprev');if(!box)return;box.innerHTML='<p class="mu">Preview bana rahe hain…</p>';
+ try{const s=exGet();const d=exs.map(id=>M.docs.find(x=>x.id==id)).find(x=>x&&x.pg.some(g=>g.ty!='application/pdf'));
+  if(!d){box.innerHTML='<p class="mu">Preview sirf photo wale documents ke liye hai — PDF wale waise ke waise rahenge.</p>';return}
+  const g=d.pg.find(x=>x.ty!='application/pdf'),u=await getF(g.id);
+  const qm={o:[4000,.92],h:[2480,.92],m:[1600,s.qv/100],s:[1100,s.qv/100]}[s.ql]||[1600,.78];
+  const pr=await procImg(new Blob([u],{type:g.ty}),900,qm[1],{colour:s.colour,crop:!!s.crop,rot:!!s.rot});
+  const pd=PAPERS[s.paper]||PAPERS.A4;let W=pd[0],H=pd[1];
+  if(s.ori=='landscape'||(s.ori=='auto'&&s.fb=='side'&&d.pg.length==2))[W,H]=[H,W];
+  const sc=200/W,cv=document.createElement('canvas');cv.width=200;cv.height=Math.round(H*sc);
+  cv.style.cssText='width:200px;max-width:100%;border:1px solid var(--br);border-radius:8px;background:#fff';
+  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);
+  const G=s.margin*sc,r=cellCalc((W-2*s.margin)*sc,(H-2*s.margin-(s.label?18:0))*sc,pr.w,pr.h,s.size,s.scale);
+  const iw=await loadImg(pr.blob),dx=G+((W-2*s.margin)*sc-r.w)/2,dy=G+((H-2*s.margin-(s.label?18:0))*sc-r.h)/2;
+  x.drawImage(iw,dx,dy,r.w,r.h);
+  if(s.border){x.strokeStyle='#333';x.lineWidth=1;x.strokeRect(dx-.5,dy-.5,r.w+1,r.h+1)}
+  if(s.label){x.fillStyle='#333';x.font='9px system-ui,sans-serif';x.textAlign='center';x.fillText((d0(d)).slice(0,34),cv.width/2,dy+r.h+11)}
+  box.innerHTML='';box.appendChild(cv);
+  const cap=document.createElement('p');cap.className='mu';cap.textContent='Preview — '+s.paper+' '+(W>H?'Landscape':'Portrait')+' · '+s.size+' · '+(s.layout)+' per page';box.appendChild(cap)}
+ catch(x){box.innerHTML='<p class="w">Preview nahi ban paya: '+E(x.message||x)+'</p>'}}
 async function exRun(){
- const er=Q('#pv_xe'),b=Q('#pv_xb'),mode=Q('#pv_xm').value,ql=Q('#pv_xq').value,two=Q('#pv_x2').checked;b.disabled=true;er.textContent='Loading library…';
- try{await PLL();const P=PDFLib.PDFDocument,W=595.28,H=841.89,G=28,docs=exs.map(id=>M.docs.find(x=>x.id==id)).filter(Boolean);
-  const fit=(pg,im,x,y,w,h)=>{const s=Math.min(w/im.width,h/im.height),iw=im.width*s,ih=im.height*s;pg.drawImage(im,{x:x+(w-iw)/2,y:y+(h-ih)/2,width:iw,height:ih})};
-  const emb=async(pdf,g)=>{let u=await getF(g.id);if(ql!='o'){const b=await jpegOf(new Blob([u],{type:g.ty}),ql=='m'?1600:1100,ql=='m'?.78:.6);u=new Uint8Array(await b.arrayBuffer());return pdf.embedJpg(u)}return g.ty=='image/png'?pdf.embedPng(u):pdf.embedJpg(u)};
-  const extras=[];let done=0;const total=docs.reduce((a,d)=>a+d.pg.length,0);
-  const addDoc=async(pdf,d)=>{const all=d.pg.length==2&&d.pg.every(g=>g.ty!='application/pdf');
-   if(two&&all){const a=await emb(pdf,d.pg[0]),c=await emb(pdf,d.pg[1]),pg=pdf.addPage([W,H]),h=H/2-G-8;fit(pg,a,G,H/2+8,W-2*G,h);fit(pg,c,G,G,W-2*G,h);done+=2;er.textContent='Creating PDF… '+done+'/'+total;return}
-   for(let gi=0;gi<d.pg.length;gi++){const g=d.pg[gi];if(g.ty=='application/pdf'){const raw=await getF(g.id);let ok=!g.en;if(ok){try{const src=await P.load(raw),cp=await pdf.copyPages(src,src.getPageIndices());cp.forEach(x=>pdf.addPage(x))}catch(x){ok=false}}if(!ok)extras.push({name:fsn(d0(d))+' - page '+(gi+1)+'.pdf',u:raw})}
-    else{const im=await emb(pdf,g),pg=pdf.addPage([W,H]);fit(pg,im,G,G,W-2*G,H-2*G)}done++;er.textContent='Creating PDF… '+done+'/'+total}};
+ const er=Q('#pv_xe'),b=Q('#pv_xb'),s=exGet();if(b)b.disabled=true;if(er)er.textContent='Loading library…';
+ try{await PLL();const P=PDFLib.PDFDocument,{rgb,StandardFonts}=PDFLib;
+  const docs=exs.map(id=>M.docs.find(x=>x.id==id)).filter(Boolean);
+  const pd=PAPERS[s.paper]||PAPERS.A4;let W0=pd[0],H0=pd[1];
+  const land=s.ori=='landscape'||(s.ori=='auto'&&s.fb=='side'&&docs.some(d=>d.pg.length==2&&d.pg.every(g=>g.ty!='application/pdf')));
+  const W=land?Math.max(W0,H0):Math.min(W0,H0),H=land?Math.min(W0,H0):Math.max(W0,H0),G=s.margin;
+  const qm={o:[4000,.92],h:[2480,.92],m:[1600,s.qv/100],s:[1100,s.qv/100]}[s.ql]||[1600,.78];
+  const emb=async(pdf,g)=>{const u=await getF(g.id);
+   if(s.ql=='o'&&s.colour=='color'&&!s.crop&&!s.rot)return g.ty=='image/png'?pdf.embedPng(u):pdf.embedJpg(u);
+   const pr=await procImg(new Blob([u],{type:g.ty}),qm[0],s.ql=='o'?s.qv/100:qm[1],{colour:s.colour,crop:!!s.crop,rot:!!s.rot});
+   return pdf.embedJpg(new Uint8Array(await pr.blob.arrayBuffer()))};
+  const extras=[];let done=0;const total=docs.reduce((a,d)=>a+d.pg.length*(exCopies[d.id]||1),0);
+  const say=()=>{if(er)er.textContent='Creating PDF… '+done+'/'+total};
+  const labelFor=(d,tag)=>{let t=d0(d)+(tag?' · '+tag:'');return t.length>52?t.slice(0,49)+'…':t};
+  const drawImg=(pg,im,cell,tag,d,fbFont)=>{const labH=s.label?18:0;
+   const r=cellCalc(cell.w,cell.h-labH,im.width,im.height,s.size,s.scale);
+   const dx=cell.x+(cell.w-r.w)/2,dy=cell.y+cell.h-labH-r.h;
+   pg.drawImage(im,{x:dx,y:dy,width:r.w,height:r.h});
+   if(s.border)pg.drawRectangle({x:dx-1,y:dy-1,width:r.w+2,height:r.h+2,borderColor:rgb(0,0,0),borderWidth:.75});
+   if(s.label&&fbFont)pg.drawText(labelFor(d,tag),{x:cell.x,y:cell.y+4,size:9,font:fbFont,color:rgb(.25,.25,.25),maxWidth:cell.w})};
+  const buildPdf=async(list)=>{const pdf=await P.create();
+   let fbFont=null;try{fbFont=await pdf.embedFont(StandardFonts.Helvetica)}catch(e){}
+   let pool=[];
+   const flush=async()=>{if(!pool.length)return;const per=Math.max(1,+s.layout||1);
+    for(let i=0;i<pool.length;i+=per){const chunk=pool.slice(i,i+per),pg=pdf.addPage([W,H]);
+     for(let k=0;k<chunk.length;k++){const cell=cellRect(k,per,W,H,G),it=chunk[k];
+      const im=await emb(pdf,it.g);drawImg(pg,im,cell,'',it.d,fbFont);done++;say()}}
+    pool=[]};
+   for(const d of list){
+    const imgs=d.pg.filter(g=>g.ty!='application/pdf');
+    if(d.pg.length==2&&imgs.length==2&&s.fb!='off'){await flush();
+     const a=await emb(pdf,d.pg[0]),c=await emb(pdf,d.pg[1]),pg=pdf.addPage([W,H]);
+     if(s.fb=='side'){const cw2=(W-2*G-8)/2;drawImg(pg,a,{x:G,y:G,w:cw2,h:H-2*G},'Front',d,fbFont);drawImg(pg,c,{x:G+cw2+8,y:G,w:cw2,h:H-2*G},'Back',d,fbFont)}
+     else{const hh=(H-2*G-8)/2;drawImg(pg,a,{x:G,y:H-G-hh,w:W-2*G,h:hh},'Front',d,fbFont);drawImg(pg,c,{x:G,y:G,w:W-2*G,h:hh},'Back',d,fbFont)}
+     done+=2;say();continue}
+    for(const g of d.pg){
+     if(g.ty=='application/pdf'){await flush();const raw=await getF(g.id);let ok=!g.en;
+      if(ok){try{const src=await P.load(raw),cp=await pdf.copyPages(src,src.getPageIndices());cp.forEach(x=>pdf.addPage(x))}catch(x){ok=false}}
+      if(!ok)extras.push({name:fsn(d0(d))+' - page '+(d.pg.indexOf(g)+1)+'.pdf',u:raw});
+      done++;say()}
+     else pool.push({d,g})}
+   }
+   await flush();return pdf};
   const nm=n=>fsn(n);
-  if(mode=='one'||docs.length==1){const pdf=await P.create();for(const d of docs)await addDoc(pdf,d);const u=await pdf.save();
+  const expanded=[];docs.forEach(d=>{const cp=exCopies[d.id]||1;for(let k=0;k<cp;k++)expanded.push(d)});
+  if(s.mode=='one'||docs.length==1){const pdf=await buildPdf(expanded);const u=await pdf.save();
    if(extras.length){await JZL();const z=new JSZip(),used=new Set();if(pdf.getPageCount()>0)z.file(uq(nm(docs.length==1?d0(docs[0]):'PvtDocs-'+fdate())+'.pdf',used),u);extras.forEach(x=>z.file(uq(x.name,used),x.u));LAST={name:'PvtDocs-'+fdate()+'.zip',blob:await z.generateAsync({type:'blob',compression:'STORE'})}}
    else LAST={name:(docs.length==1?nm(d0(docs[0])):'PvtDocs-'+fdate())+'.pdf',blob:new Blob([u],{type:'application/pdf'})}}
-  else{await JZL();const z=new JSZip(),used=new Set();for(const d of docs){const pdf=await P.create();await addDoc(pdf,d);if(pdf.getPageCount()>0)z.file(uq(nm(d0(d))+'.pdf',used),await pdf.save())}
+  else{await JZL();const z=new JSZip(),used=new Set();
+   for(const d of docs){const cp=exCopies[d.id]||1,list=[];for(let k=0;k<cp;k++)list.push(d);
+    const pdf=await buildPdf(list);if(pdf.getPageCount()>0)z.file(uq(nm(d0(d))+'.pdf',used),await pdf.save())}
    extras.forEach(x=>z.file(uq(x.name,used),x.u));
    LAST={name:'PvtDocs-'+fdate()+'.zip',blob:await z.generateAsync({type:'blob',compression:'STORE'})}}
   const exN=extras.length;
   dg(`<h3>PDF ready</h3><p class="mu">${E(LAST.name)} · ${MB(LAST.blob.size)}</p>${exN?`<p class="w">${exN} password-protected PDF(s) could not be merged; the original file(s) are included separately in the ZIP.</p>`:''}<div class="row"><button type="button" onclick="PVT.send()">${I('share')}Share</button><button type="button" class="g" onclick="PVT.save()">${I('download')}Download</button><button type="button" class="g" onclick="PVT.cl()">Close</button></div>`)}
- catch(x){b.disabled=false;er.textContent='Could not create PDF: '+(x.message||x)}}
+ catch(x){if(b)b.disabled=false;if(er)er.textContent='Could not create PDF: '+(x.message||x)}}
 const d0=d=>{const p=M.persons.find(x=>x.id==d.pid);return(p?p.n+' - ':'')+d.n};
 
 /* ---- send / save a prepared file ---- */
@@ -3198,7 +3339,7 @@ async function restRun(){
   dg(`<h3 class="pqh">${I('done')}Restore complete</h3><p>${added} document(s) added${dup?', '+dup+' duplicate(s) skipped':''}.</p><div class="row"><button type="button" onclick="PVT.cl();go()">OK</button></div>`);go()}
  catch(x){if(!prev){KEY=null;M=null;try{await iclr('blob')}catch(y){}}else M=oldM;b.disabled=false;er.textContent='Restore stopped midway: '+(x.message||x)}}
 
-return{view,open,back,leave,on,idx,lock,setup,unlock,forgot,pick,pickCat,pickExp,clrF,search,tog,selAll,selNone,pForm,pSave,pDel,dForm,addF,rmP,rmOld,mvP,dSave,show,pgOut,dDel,exDlg,xmv,exRun,send,save,bkZip,bkJson,cloudUp,cloudDown,unPdf,unSaved,restPick,restRun,cl}
+return{view,open,back,leave,on,idx,lock,setup,unlock,forgot,pick,pickCat,pickExp,clrF,search,tog,selAll,selNone,pForm,pSave,pDel,dForm,addF,rmP,rmOld,mvP,dSave,show,pgOut,dDel,exDlg,xmv,exRun,exCh,exPrev,exCopy,exCop,exEst,send,save,bkZip,bkJson,cloudUp,cloudDown,unPdf,unSaved,restPick,restRun,cl}
 })();
 </script><script>/* ===== Cloud sync (Supabase) : login + auto save/load, local-first. Token/session backup me nahi jata ===== */
 window.CLD=(()=>{
