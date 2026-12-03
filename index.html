@@ -3095,7 +3095,7 @@ const uq=(n,used)=>{let k=n,i=2;const m=/\.[^.]*$/.exec(n),ex=m&&m.index>0?m[0]:
 const fdate=()=>{const d=new Date(),M_=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return String(d.getDate()).padStart(2,'0')+M_[d.getMonth()]+d.getFullYear()};
 const EXK='bijli_pvt_ex';
 const PAPERS={A4:[595.28,841.89],A5:[419.53,595.28],Letter:[612,792]};
-const exDef=()=>({mode:'one',paper:'A4',ori:'auto',size:'real',scale:100,layout:1,fb:'stack',ql:'m',qv:78,colour:'color',copies:1,margin:28,label:1,border:0,crop:0,rot:1});
+const exDef=()=>({mode:'one',paper:'A4',ori:'auto',size:'real',scale:100,layout:1,fb:'stack',ql:'m',qv:78,colour:'color',copies:1,margin:28,label:1,border:0,crop:0,rot:1,gap:12});
 let exCopies={};
 function exLoad(){try{const o=JSON.parse(localStorage.getItem(EXK)||'null');return Object.assign(exDef(),o||{})}catch(x){return exDef()}}
 function exSave(s){try{localStorage.setItem(EXK,JSON.stringify(s))}catch(x){}}
@@ -3105,7 +3105,7 @@ function exGet(){const g=id=>{const e=Q('#'+id);return e?e.value:null};
  s.scale=Math.min(200,Math.max(10,+(Q('#pv_xscale')||{}).value||100));
  s.layout=+(g('pv_xlay')||1);s.fb=g('pv_xfb')||s.fb;s.ql=g('pv_xq')||s.ql;
  s.qv=Math.min(100,Math.max(50,+(Q('#pv_xqv')||{}).value||78));
- s.colour=g('pv_xcol')||s.colour;s.copies=Math.min(5,Math.max(1,+(Q('#pv_xcop')||{}).value||1));
+ s.colour=g('pv_xcol')||s.colour;s.copies=Math.min(5,Math.max(1,+(Q('#pv_xcop')||{}).value||1));const gv=Q('#pv_xgap');s.gap=gv?Math.min(60,Math.max(0,+gv.value)):12;
  s.margin=+(g('pv_xmarg')||28);s.label=Q('#pv_xlab')?Q('#pv_xlab').checked?1:0:1;s.border=Q('#pv_xbord')?Q('#pv_xbord').checked?1:0:0;
  s.crop=Q('#pv_xcrop')?Q('#pv_xcrop').checked?1:0:0;s.rot=Q('#pv_xrot')?Q('#pv_xrot').checked?1:0:1;
  exSave(s);return s}
@@ -3114,6 +3114,7 @@ function exApply(s){const set=(id,v)=>{const e=Q('#'+id);if(e)e.value=v};
  const sc=Q('#pv_xscale');if(sc)sc.value=s.scale;const sv=Q('#pv_xscalev');if(sv)sv.textContent=s.scale+'%';
  const qv=Q('#pv_xqv');if(qv)qv.value=s.qv;const qvv=Q('#pv_xqvv');if(qvv)qvv.textContent=s.qv+'%';
  const cp=Q('#pv_xcop');if(cp)cp.value=s.copies;
+ const gp=Q('#pv_xgap');if(gp)gp.value=s.gap==null?12:s.gap;const gpv=Q('#pv_xgapv');if(gpv)gpv.textContent=(s.gap==null?12:s.gap)+' pt (~'+Math.round((s.gap==null?12:s.gap)*0.35)+' mm)';
  const ck=(id,v)=>{const e=Q('#'+id);if(e)e.checked=!!v};
  ck('pv_xlab',s.label);ck('pv_xbord',s.border);ck('pv_xcrop',s.crop);ck('pv_xrot',s.rot)}
 /* size of one image inside a cell (cw x ch, in PDF points). real = card ka asli size 85.6mm = 243pt wide */
@@ -3162,6 +3163,7 @@ function exDlg(ids){
 <label>Size % <span id="pv_xscalev" class="mu">100%</span><input id="pv_xscale" type="range" min="10" max="200" value="100" oninput="document.getElementById('pv_xscalev').textContent=this.value+'%';PVT.exCh()"></label>
 <label>Layout — images per page<select id="pv_xlay" onchange="PVT.exCh()"><option value="1">1 per page</option><option value="2">2 per page</option><option value="4">4 per page</option></select></label>
 <label>Front + Back (2-page document)<select id="pv_xfb" onchange="PVT.exCh()"><option value="stack">One page — upar-neeche</option><option value="side">One page — side-by-side</option><option value="off">Separate pages</option></select></label>
+<label>Front-Back ke beech gap — 0 = bilkul paas <span id="pv_xgapv" class="mu">12 pt (~4 mm)</span><input id="pv_xgap" type="range" min="0" max="60" value="12" oninput="document.getElementById('pv_xgapv').textContent=this.value+' pt (~'+Math.round(this.value*0.35)+' mm)';PVT.exCh()"></label>
 <label>Quality<select id="pv_xq" onchange="PVT.exCh()"><option value="o">Original</option><option value="h">High — print (300 DPI)</option><option value="m" selected>Medium — share (150 DPI)</option><option value="s">Small — WhatsApp (72 DPI)</option></select></label>
 <label>JPEG quality <span id="pv_xqvv" class="mu">78%</span><input id="pv_xqv" type="range" min="50" max="100" value="78" oninput="document.getElementById('pv_xqvv').textContent=this.value+'%';PVT.exCh()"></label>
 <label>Colour<select id="pv_xcol" onchange="PVT.exCh()"><option value="color">Colour</option><option value="bw">Black &amp; White</option><option value="clean">Auto Clean — brightness / safai</option></select></label>
@@ -3254,13 +3256,14 @@ async function exBuildFresh(s,docs,say){
   const extras=[];let done=0;const total=docs.reduce((a,d)=>a+d.pg.length*(exCopies[d.id]||1),0);
   const prog=()=>{if(say)say('Creating PDF… '+done+'/'+total)};
   const labelFor=(d,tag)=>{let t=d0(d)+(tag?' · '+tag:'');return t.length>52?t.slice(0,49)+'…':t};
-  const drawImg=(pg,im,cell,tag,d,fbFont)=>{
-   const r=cellCalc(cell.w,cell.h,im.width,im.height,s.size,s.scale);
-   const dx=cell.x+(cell.w-r.w)/2,dy=cell.y+(cell.h-r.h)/2;
+  const drawImg=(pg,im,cell,tag,d,fbFont,fr)=>{
+   const lh=s.label?16:0;
+   const r=fr||cellCalc(cell.w,Math.max(1,cell.h-lh),im.width,im.height,s.size,s.scale);
+   const dx=cell.x+(cell.w-r.w)/2,dy=cell.y+lh+(cell.h-lh-r.h)/2;
    pg.drawImage(im,{x:dx,y:dy,width:r.w,height:r.h});
    if(s.border)pg.drawRectangle({x:dx-1,y:dy-1,width:r.w+2,height:r.h+2,borderColor:rgb(0,0,0),borderWidth:.75});
    if(s.label&&fbFont){const t=labelFor(d,tag);let tw=r.w;try{tw=fbFont.widthOfTextAtSize(t,9)}catch(e){}
-    pg.drawText(t,{x:dx+Math.max(0,(r.w-tw)/2),y:Math.max(4,dy-13),size:9,font:fbFont,color:rgb(.25,.25,.25),maxWidth:Math.max(r.w,cell.w)})}};
+    pg.drawText(t,{x:dx+Math.max(0,(r.w-tw)/2),y:Math.max(cell.y+4,dy-13),size:9,font:fbFont,color:rgb(.25,.25,.25),maxWidth:Math.max(r.w,cell.w)})}};
   const buildPdf=async(list)=>{const pdf=await P.create();
    let fbFont=null;try{fbFont=await pdf.embedFont(StandardFonts.Helvetica)}catch(e){}
    let pool=[];
@@ -3273,8 +3276,23 @@ async function exBuildFresh(s,docs,say){
     const imgs=d.pg.filter(g=>g.ty!='application/pdf');
     if(d.pg.length==2&&imgs.length==2&&s.fb!='off'){await flush();
      const a=await emb(pdf,d.pg[0]),c=await emb(pdf,d.pg[1]),pg=pdf.addPage([W,H]);
-     if(s.fb=='side'){const cw2=(W-2*G-8)/2;drawImg(pg,a,{x:G,y:G,w:cw2,h:H-2*G},'Front',d,fbFont);drawImg(pg,c,{x:G+cw2+8,y:G,w:cw2,h:H-2*G},'Back',d,fbFont)}
-     else{const hh=(H-2*G-8)/2;drawImg(pg,a,{x:G,y:H-G-hh,w:W-2*G,h:hh},'Front',d,fbFont);drawImg(pg,c,{x:G,y:G,w:W-2*G,h:hh},'Back',d,fbFont)}
+     const aw=W-2*G,ah=H-2*G,lh=s.label?14:0,gap=Math.min(60,Math.max(0,+s.gap||0));
+     if(s.fb=='side'){
+      let r1=cellCalc((aw-gap)/2,ah,a.width,a.height,s.size,s.scale);
+      let r2=cellCalc((aw-gap)/2,ah,c.width,c.height,s.size,s.scale);
+      let wb=r1.w+gap+r2.w;
+      if(wb>aw){const k=aw/wb;r1={w:r1.w*k,h:r1.h*k};r2={w:r2.w*k,h:r2.h*k};wb=r1.w+gap+r2.w}
+      const bh=Math.max(r1.h,r2.h)+lh,y0=G+(ah-bh)/2,x0=G+(aw-wb)/2;
+      drawImg(pg,a,{x:x0,y:y0,w:r1.w,h:r1.h+lh},'Front',d,fbFont,r1);
+      drawImg(pg,c,{x:x0+r1.w+gap,y:y0,w:r2.w,h:r2.h+lh},'Back',d,fbFont,r2)}
+     else{
+      let r1=cellCalc(aw,ah,a.width,a.height,s.size,s.scale);
+      let r2=cellCalc(aw,ah,c.width,c.height,s.size,s.scale);
+      let B=(r1.h+lh)+gap+(r2.h+lh);
+      if(B>ah){const k=(ah-2*lh-gap)/(r1.h+r2.h);r1={w:r1.w*k,h:r1.h*k};r2={w:r2.w*k,h:r2.h*k};B=(r1.h+lh)+gap+(r2.h+lh)}
+      const y0=G+(ah-B)/2;
+      drawImg(pg,c,{x:G,y:y0,w:aw,h:r2.h+lh},'Back',d,fbFont,r2);
+      drawImg(pg,a,{x:G,y:y0+(r2.h+lh)+gap,w:aw,h:r1.h+lh},'Front',d,fbFont,r1)}
      done+=2;prog();continue}
     for(const g of d.pg){
      if(g.ty=='application/pdf'){await flush();const raw=await getF(g.id);let ok=!g.en;
