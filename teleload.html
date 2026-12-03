@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>TELELOAD — Ultra Fast Downloader</title>
+<style>
+:root{--bg:#0b0f14;--s1:#121923;--s2:#182230;--s3:#202c3b;--line:#283444;--text:#f4f7fb;--muted:#a7b3c3;--dim:#778497;--blue:#4d9dff;--blue2:#70b4ff;--green:#42d39a;--orange:#ffb85c;--red:#ff6b78;--radius:20px;--shadow:0 18px 50px rgba(0,0,0,.25)}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -15%,rgba(48,112,190,.15),transparent 38%),var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
+button,input,select{font:inherit}button{cursor:pointer;color:inherit}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue2);outline-offset:2px}
+.app{max-width:1220px;margin:auto;padding:18px 20px 100px}.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:25px}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(145deg,#1a2a40,#101720);border:1px solid #2b3e57;display:grid;place-items:center;box-shadow:0 5px 20px #0a1726}.brandname{font-size:19px;font-weight:800;letter-spacing:.08em}.brandname span{color:var(--blue2)}.tag{font-size:11px;color:var(--muted);letter-spacing:.12em}
+.topright{display:flex;align-items:center;gap:8px}.iconbtn,.ghost,.navbtn,.pillbtn{background:transparent;border:1px solid var(--line);border-radius:12px;padding:10px;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;gap:8px}.iconbtn:hover,.ghost:hover,.navbtn:hover{background:var(--s2);color:var(--text)}.iconbtn svg,.navbtn svg,.btn svg,.ghost svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px}.sidebar{position:sticky;top:18px;align-self:start;background:rgba(18,25,35,.75);border:1px solid var(--line);border-radius:20px;padding:12px}.navbtn{width:100%;justify-content:flex-start;border:0;padding:12px;margin:3px 0;text-align:left}.navbtn.active{background:linear-gradient(90deg,rgba(77,157,255,.16),rgba(77,157,255,.04));color:var(--blue2);border-left:2px solid var(--blue);border-radius:10px}.navlabel{margin:14px 12px 7px;font-size:10px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase}.sideinfo{margin-top:20px;padding:12px;border:1px solid var(--line);border-radius:14px;color:var(--muted);font-size:12px}.sideinfo b{color:var(--text)}
+main{min-width:0}.page{display:none}.page.active{display:block}.heading{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:20px;gap:12px}.heading h1{margin:0;font-size:27px;letter-spacing:-.03em}.heading p{margin:5px 0 0;color:var(--muted);font-size:13px}.hero{border:1px solid #263b53;background:linear-gradient(120deg,rgba(27,49,75,.78),rgba(18,25,35,.92) 62%),var(--s1);padding:22px;border-radius:24px;box-shadow:var(--shadow);margin-bottom:20px;position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:220px;height:220px;border-radius:50%;right:-90px;top:-100px;background:rgba(77,157,255,.08);pointer-events:none}.herohead{display:flex;align-items:center;gap:9px;color:var(--blue2);font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase}.hero h2{font-size:22px;margin:11px 0 5px}.hero p{margin:0 0 17px;color:var(--muted);font-size:13px}.inputrow{display:flex;gap:8px;position:relative;z-index:1}.urlinput{min-width:0;flex:1;background:#0b121b;border:1px solid #31445b;color:var(--text);padding:14px 14px;border-radius:14px}.btn{border:0;border-radius:13px;padding:12px 15px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:.16s}.btn:active{transform:scale(.98)}.primary{background:linear-gradient(135deg,#4d9dff,#3184e8);color:#061321;box-shadow:0 5px 18px rgba(77,157,255,.2)}.secondary{background:var(--s3);border:1px solid var(--line);color:var(--text)}.danger{color:var(--red);background:rgba(255,107,120,.09);border:1px solid rgba(255,107,120,.25)}.small{padding:8px 10px;border-radius:10px;font-size:12px}.hint{font-size:11px;color:var(--dim);margin-top:11px;display:flex;align-items:flex-start;gap:7px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}.stat{background:var(--s1);border:1px solid var(--line);border-radius:17px;padding:15px}.stat .label{font-size:12px;color:var(--muted)}.stat .num{font-size:24px;font-weight:750;margin-top:4px}.stat .staticon{float:right;color:var(--blue2);background:var(--s2);padding:8px;border-radius:11px}.section{margin:24px 0}.secthead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:10px}.secthead h3{font-size:16px;margin:0}.sub{color:var(--muted);font-size:12px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:10px}.downloadrow{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:13px;align-items:center}.fileicon{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#1c2d42,#121b26);color:var(--blue2)}.fileicon svg{width:25px;height:25px}.filetitle{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.filemeta{font-size:12px;color:var(--muted);margin-top:3px}.status{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}.status.active{color:var(--blue2)}.status.done{color:var(--green)}.status.wait{color:var(--orange)}.status.failed{color:var(--red)}.progress{height:6px;background:#253140;border-radius:99px;overflow:hidden;margin:12px 0 7px}.progress span{display:block;height:100%;background:linear-gradient(90deg,#3289f1,#70b4ff);border-radius:99px;width:0%;transition:width .25s}.rowfoot{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:11px;color:var(--muted)}.actions{display:flex;gap:6px}.action{width:36px;height:36px;border-radius:11px;background:var(--s2);border:1px solid var(--line);display:grid;place-items:center;color:var(--muted)}.action:hover{color:var(--text)}.action svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.filter{border:1px solid var(--line);background:var(--s1);color:var(--muted);padding:8px 12px;border-radius:999px;font-size:12px}.filter.active{color:var(--blue2);border-color:#396b9f;background:rgba(77,157,255,.1)}
+.searchbar{display:flex;gap:8px;margin-bottom:14px}.searchbar input{flex:1;min-width:0;background:var(--s1);border:1px solid var(--line);padding:11px 13px;border-radius:12px;color:var(--text)}
+.empty{padding:34px 20px;text-align:center;border:1px dashed #344356;border-radius:18px;color:var(--muted)}.empty svg{width:44px;height:44px;color:#5f83a9;margin-bottom:10px}.empty h3{color:var(--text);margin:5px 0}.empty p{font-size:13px;margin:4px 0 0}
+.settingsgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.setting{background:var(--s1);border:1px solid var(--line);padding:16px;border-radius:16px}.setting h4{margin:0 0 7px}.setting p{margin:0;color:var(--muted);font-size:13px}.setting select{margin-top:10px;background:var(--s2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px;max-width:100%}.toggle{display:flex;justify-content:space-between;gap:10px;align-items:center}.switch{width:42px;height:24px;border-radius:99px;background:#344153;position:relative;border:0;flex:none}.switch:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;background:white;border-radius:50%;transition:.18s}.switch.on{background:var(--blue)}.switch.on:after{left:21px}
+.toast{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);background:#1b2938;border:1px solid #3a5068;padding:11px 15px;border-radius:13px;box-shadow:var(--shadow);font-size:13px;z-index:20;display:none;max-width:90vw}.toast.show{display:block;animation:toastIn .18s}@keyframes toastIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.mobilebar{display:none;position:fixed;bottom:0;left:0;right:0;background:rgba(12,17,23,.95);backdrop-filter:blur(18px);border-top:1px solid var(--line);padding:8px max(8px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));z-index:10;justify-content:space-around}.mobilebar .navbtn{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:6px 8px;margin:0;font-size:10px;align-items:center}.mobilebar .navbtn svg{width:21px;height:21px}
+.footer{text-align:center;color:var(--dim);font-size:11px;margin-top:30px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.sidebar{display:none}.mobilebar{display:flex}.app{padding:15px 14px 110px}.stats{grid-template-columns:repeat(2,1fr)}.heading h1{font-size:24px}}
+@media(max-width:540px){.top{margin-bottom:18px}.brandname{font-size:17px}.tag{font-size:9px}.logo{width:40px;height:40px}.hero{padding:17px}.hero h2{font-size:19px}.inputrow{flex-wrap:wrap}.urlinput{flex-basis:100%}.inputrow .btn{flex:1}.settingsgrid{grid-template-columns:1fr}.downloadrow{grid-template-columns:42px minmax(0,1fr) auto;gap:9px}.fileicon{width:42px;height:42px}.card{padding:12px}.heading{align-items:flex-start}.rowfoot{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-label="Teleload logo">
+      <svg viewBox="0 0 64 64" width="30" height="30" fill="none" aria-hidden="true"><path d="M32 9v30M19 26l13 13 13-13" stroke="#70b4ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 42v7c0 3 2 5 5 5h30c3 0 5-2 5-5v-7" stroke="#f4f7fb" stroke-width="4" stroke-linecap="round"/></svg>
+    </div>
+    <div><div class="brandname">TELE<span>LOAD</span></div><div class="tag">ULTRA FAST DOWNLOAD MANAGER</div></div>
+  </div>
+  <div class="topright"><button class="iconbtn" onclick="navigate('settings')" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/><path d="m19.4 15 .1.1a2 2 0 1 1-2.8 2.8l-.1-.1a2 2 0 0 0-3.4 1.4V19a2 2 0 1 1-4 0v-.2a2 2 0 0 0-3.4-1.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a2 2 0 0 0-1.4-3.4H2a2 2 0 1 1 0-4h.2a2 2 0 0 0 1.4-3.4l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A2 2 0 0 0 9.8 2H10a2 2 0 1 1 4 0v.2a2 2 0 0 0 3.4 1.4l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a2 2 0 0 0 1.4 3.4h.2a2 2 0 1 1 0 4h-.2a2 2 0 0 0-2.2 1.2Z" transform="translate(1 1) scale(.91)"/></svg></button></div>
+</header>
+
+<div class="layout">
+<aside class="sidebar">
+  <div class="navlabel">Workspace</div>
+  <button class="navbtn active" data-page="home" onclick="navigate('home')"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5M9 21v-6h6v6"/></svg>Home</button>
+  <button class="navbtn" data-page="downloads" onclick="navigate('downloads')"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 18v2h16v-2"/></svg>Downloads</button>
+  <button class="navbtn" data-page="library" onclick="navigate('library')"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="m10 9 5 3-5 3z"/></svg>Library</button>
+  <div class="navlabel">Preferences</div>
+  <button class="navbtn" data-page="settings" onclick="navigate('settings')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a2 2 0 1 1-2.8 2.8l-.1-.1a2 2 0 0 0-3.4 1.4V19a2 2 0 1 1-4 0v-.2a2 2 0 0 0-3.4-1.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a2 2 0 0 0-1.4-3.4H2a2 2 0 1 1 0-4h.2a2 2 0 0 0 1.4-3.4l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A2 2 0 0 0 9.8 2H10a2 2 0 1 1 4 0v.2a2 2 0 0 0 3.4 1.4l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a2 2 0 0 0 1.4 3.4h.2a2 2 0 1 1 0 4h-.2a2 2 0 0 0-2.2 1.2Z" transform="translate(1 1) scale(.91)"/></svg>Settings</button>
+  <div class="sideinfo"><b>Browser demo</b><br>Direct URLs aur public Telegram post links (t.me/channel/123) download ho sakte hain. Private / protected content support nahi hai.</div>
+</aside>
+
+<main>
+<section class="page active" id="page-home">
+  <div class="heading"><div><h1>Welcome to Teleload</h1><p>Your downloads, neatly organized.</p></div><span class="status"><svg width="9" height="9" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="#42d39a"/></svg> Ready</span></div>
+  <div class="hero">
+    <div class="herohead"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 18v2h16v-2"/></svg>Quick download</div>
+    <h2>Paste a file or Telegram post link</h2><p>Direct files aur public Telegram post ka photo / video download karo.</p>
+    <div class="inputrow"><input class="urlinput" id="urlInput" type="text" placeholder="Direct file URL or https://t.me/channel/123" aria-label="Direct file or Telegram post URL"><button class="btn secondary" id="pasteBtn" onclick="pasteLink()"><svg viewBox="0 0 24 24"><path d="M8 4h8v3H8z"/><path d="M6 6H4v15h16V6h-2M9 11h6M9 15h6"/></svg>Paste</button><button class="btn primary" onclick="startDownload()"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 18v2h16v-2"/></svg>Download</button></div>
+    <div class="hint"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg> Sirf public channel ki post chalegi. Badi video / file Telegram embed me nahi aati, wo is tarah download nahi hogi.</div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="staticon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 18v2h16v-2"/></svg></div><div class="label">Active</div><div class="num" id="statActive">0</div></div>
+    <div class="stat"><div class="staticon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div class="label">Queued</div><div class="num" id="statQueued">0</div></div>
+    <div class="stat"><div class="staticon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg></div><div class="label">Completed</div><div class="num" id="statDone">0</div></div>
+    <div class="stat"><div class="staticon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v6h6M20 20v-6h-6"/><path d="M5 15a8 8 0 0 0 14 2M19 9A8 8 0 0 0 5 7"/></svg></div><div class="label">Failed</div><div class="num" id="statFailed">0</div></div>
+  </div>
+  <div class="section"><div class="secthead"><h3>Recent activity</h3><button class="ghost small" onclick="navigate('downloads')">View all <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button></div><div id="recentList"></div></div>
+</section>
+
+<section class="page" id="page-downloads">
+  <div class="heading"><div><h1>Downloads</h1><p>Track jobs and manage your queue.</p></div><button class="btn primary small" onclick="document.getElementById('urlInput').focus();navigate('home')">+ Add</button></div>
+  <div class="filters" id="filters"><button class="filter active" data-filter="all">All</button><button class="filter" data-filter="active">Active</button><button class="filter" data-filter="queued">Queued</button><button class="filter" data-filter="completed">Completed</button><button class="filter" data-filter="failed">Failed</button></div>
+  <div class="searchbar"><input id="downloadSearch" placeholder="Search downloads…" aria-label="Search downloads"><button class="ghost" onclick="clearSearch()">Clear</button></div><div id="downloadList"></div>
+</section>
+
+<section class="page" id="page-library">
+  <div class="heading"><div><h1>Library</h1><p>Files you've completed in this browser session.</p></div></div>
+  <div class="searchbar"><input id="librarySearch" placeholder="Search library…" aria-label="Search library"></div><div id="libraryList"></div>
+  <div class="sideinfo">Note: browsers may not let this page inspect all files downloaded outside the app. The library lists completed items tracked by Teleload.</div>
+</section>
+
+<section class="page" id="page-settings">
+  <div class="heading"><div><h1>Settings</h1><p>Personalize your download workspace.</p></div></div>
+  <div class="settingsgrid">
+    <div class="setting"><h4>Appearance</h4><p>Theme mode</p><select id="themeSelect"><option value="dark">Dark (default)</option><option value="system">System (demo)</option></select></div>
+    <div class="setting"><h4>Download behavior</h4><p>Auto-start direct link downloads</p><button class="switch on" id="autoSwitch" aria-label="Toggle auto start" onclick="toggleSwitch(this)"></button></div>
+    <div class="setting"><h4>Clipboard</h4><p>Read clipboard only when you tap Paste.</p><button class="switch" id="clipSwitch" aria-label="Toggle clipboard helper" onclick="toggleSwitch(this)"></button></div>
+    <div class="setting"><h4>Motion</h4><p>Use reduced animation</p><button class="switch" id="motionSwitch" aria-label="Toggle reduced motion" onclick="toggleSwitch(this)"></button></div>
+    <div class="setting"><h4>Download history</h4><p>Clear tracked jobs (does not remove files already saved).</p><button class="btn danger small" onclick="clearHistory()">Clear history</button></div>
+    <div class="setting"><h4>Badi file server</h4><p>Badi video ke liye apna server link daalo (Render). Server link pehle se bhara hai — key ek baar Save karo, Bijli cloud se har device pe aa jayega.</p><input class="urlinput" id="srvUrl" placeholder="https://teleload-xxxx.onrender.com" style="margin-top:10px;width:100%;flex:none"><input class="urlinput" id="srvKey" placeholder="Access key (jo Render me daali)" style="margin-top:8px;width:100%;flex:none"><button class="btn primary small" style="margin-top:10px" onclick="saveServer()">Save</button></div>
+    <div class="setting"><h4>About Teleload</h4><p>Single-file HTML demo • local browser data • no account</p><p style="margin-top:8px;color:var(--dim)">Telegram download ke liye tg.php (same folder me) chahiye. Private/protected content support nahi hai.</p></div>
+  </div>
+</section>
+</main>
+</div>
+<nav class="mobilebar" aria-label="Main navigation">
+<button class="navbtn active" data-page="home" onclick="navigate('home')"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5M9 21v-6h6v6"/></svg>Home</button>
+<button class="navbtn" data-page="downloads" onclick="navigate('downloads')"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 18v2h16v-2"/></svg>Downloads</button>
+<button class="navbtn" data-page="library" onclick="navigate('library')"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="m10 9 5 3-5 3z"/></svg>Library</button>
+<button class="navbtn" data-page="settings" onclick="navigate('settings')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L12.3 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 3.5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5A7 7 0 0 0 19 12Z"/></svg>Settings</button>
+</nav>
+<div class="toast" id="toast"></div>
+</div>
+<script>
+const STORE='teleload-demo-v1';
+let jobs=[];
+let filter='all';
+let activePage='home';
+let toastTimer;
+function load(){try{jobs=JSON.parse(localStorage.getItem(STORE)||'[]')}catch{jobs=[]}}
+function save(){try{localStorage.setItem(STORE,JSON.stringify(jobs))}catch(e){showToast('Could not save browser history')}}
+function toast(msg){showToast(msg)}
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2800)}
+function navigate(page){activePage=page;document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active',b.dataset.page===page));render();window.scrollTo({top:0,behavior:'smooth'})}
+function safeName(url){try{let p=new URL(url).pathname.split('/').pop();p=decodeURIComponent(p||'download');return p.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,120)||'download'}catch{return'download'}}
+function validDirectUrl(v){try{const u=new URL(v);return (u.protocol==='https:'||u.protocol==='http:')&&!!u.hostname}catch{return false}}
+function parsePublicTelegramPost(raw){try{const u=new URL(raw);if(!/^(t\.me|telegram\.me)$/i.test(u.hostname))return null;const parts=u.pathname.split('/').filter(Boolean);if(parts[0]==='s')parts.shift();if(parts.length>=2&&/^\d+$/.test(parts[1])&&!['joinchat','c','addstickers'].includes(parts[0]))return {username:parts[0],postId:parts[1],url:u.href};return {username:parts[0]||'',postId:'',url:u.href,channelLink:true}}catch{return null}}
+async function pasteLink(){try{if(!navigator.clipboard?.readText){showToast('Clipboard access unavailable. Paste manually.');document.getElementById('urlInput').focus();return}const txt=await navigator.clipboard.readText();if(txt){document.getElementById('urlInput').value=txt.trim();showToast('Link pasted')}else showToast('Clipboard is empty')}catch{showToast('Clipboard permission denied. Paste manually.')}}
+function startDownload(){
+ const input=document.getElementById('urlInput'),url=input.value.trim();
+ if(!validDirectUrl(url)){showToast('Enter a valid http/https URL');input.focus();return}
+ const tg=parsePublicTelegramPost(url);
+ if(tg){
+  if(!tg.postId){showToast('Specific post ka link daalo, jaise t.me/channel/123');return}
+  const id='j'+Date.now()+Math.random().toString(16).slice(2,6),name=`Telegram · ${tg.username} · Post ${tg.postId}`;
+  const job={id,name,url:tg.url,status:'active',progress:0,bytes:0,total:null,created:Date.now(),speed:0,error:'',note:'Post se media dhoondh rahe hain…',sourceType:'telegram-public',username:tg.username,postId:tg.postId};
+  jobs.unshift(job);save();input.value='';render();tgRun(job);return;
+ }
+ const id='j'+Date.now()+Math.random().toString(16).slice(2,6),name=safeName(url);
+ const job={id,name,url,status:'active',progress:0,bytes:0,total:null,created:Date.now(),speed:0,error:'',note:'Browser direct-link download initiated'};
+ jobs.unshift(job);save();input.value='';render();
+ // Browser-native download is initiated by a user click. Cross-origin sources may ignore the download attribute.
+ const a=document.createElement('a');a.href=url;a.download=name;a.rel='noopener';a.target='_blank';document.body.appendChild(a);
+ try{a.click();showToast('Download opened. Browser/source may control saving behavior.')}catch{job.status='failed';job.error='Browser blocked download action';save();render();showToast(job.error)}
+ setTimeout(()=>{if(job.status==='active'){job.status='queued';job.note='Browser manages actual transfer; progress unavailable in this HTML demo';save();render()}},1200)
+}
+
+const TG_API=(()=>{try{return localStorage.getItem('teleload-tg-api')||'tg.php'}catch{return'tg.php'}})();
+function extFor(m){if(m.type==='video')return'mp4';if(m.type==='photo')return'jpg';if(m.type==='audio')return'ogg';try{const e=new URL(m.url).pathname.split('.').pop();return e.length<=4?e:'bin'}catch{return'bin'}}
+function saveBlob(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+async function fetchWithProgress(job,url,name){
+ const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);
+ job.total=+r.headers.get('content-length')||null;const reader=r.body.getReader(),chunks=[];let got=0,t0=performance.now(),last=t0;
+ for(;;){const {done,value}=await reader.read();if(done)break;chunks.push(value);got+=value.length;job.bytes=got;const now=performance.now();
+  if(now-last>300){job.speed=got/((now-t0)/1000);job.progress=job.total?Math.min(99,Math.round(got/job.total*100)):0;last=now;render()}}
+ job.speed=0;job.progress=100;saveBlob(new Blob(chunks,{type:r.headers.get('content-type')||'application/octet-stream'}),name);
+}
+async function runMedia(job,m,name){
+ job.status='active';job.note='Download ho raha hai…';job.progress=0;render();
+ try{await fetchWithProgress(job,m.url,name);job.status='completed';job.note='Saved: '+name}
+ catch(e){
+  // CORS block ho to direct link kholte hain (browser khud save/play karega)
+  const a=document.createElement('a');a.href=m.url;a.target='_blank';a.rel='noopener';a.download=name;document.body.appendChild(a);a.click();a.remove();
+  job.status='completed';job.progress=100;job.note='Direct link khola gaya. Save nahi hua to long-press / ⋮ → Download karo.';
+ }
+ save();render();
+}
+
+function getSrv(){try{return{url:(localStorage.getItem('teleload-srv-url')||'https://teleload-server.onrender.com').trim(),key:(localStorage.getItem('teleload-srv-key')||'').trim()}}catch{return{url:'',key:''}}}
+function saveServer(){const u=document.getElementById('srvUrl').value.trim(),k=document.getElementById('srvKey').value.trim();try{localStorage.setItem('teleload-srv-url',u);localStorage.setItem('teleload-srv-key',k);showToast(u?'Server save ho gaya':'Server hata diya')}catch{showToast('Save nahi hua')}}
+async function tgServer(job,srv){
+ job.note='Server se file ki jaankari le rahe hain… (pehli baar 1 minute lag sakta hai)';render();
+ const base=srv.url.replace(/\/+$/,''),q='post='+encodeURIComponent(job.username+'/'+job.postId)+(srv.key?'&key='+encodeURIComponent(srv.key):'');
+ const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),90000);let d;
+ try{const r=await fetch(base+'/info?'+q,{signal:ctl.signal});d=await r.json()}finally{clearTimeout(to)}
+ if(!d||!d.ok)throw new Error((d&&d.error)||'Server se media nahi mili');
+ job.name=d.name;job.total=d.size||null;job.bytes=d.size||0;job.progress=100;job.status='completed';
+ job.note='Browser ke download manager me download chal raha hai ('+fmtBytes(d.size)+')';save();render();
+ const a=document.createElement('a');a.href=base+'/file?'+q;a.download=d.name;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+}
+async function tgRun(job){
+ let serverErr='';const srv=getSrv();
+ if(srv.url){try{await tgServer(job,srv);return}catch(e){serverErr=e.name==='AbortError'?'Server ne jawab nahi diya (so raha hoga, 1 minute baad dobara try karo)':(e.message==='Failed to fetch'?'Server tak pahunch nahi paaye (URL check karo)':e.message)}}
+ try{
+  const r=await fetch(TG_API+'?post='+encodeURIComponent(job.username+'/'+job.postId)+'&i=1');
+  let d;try{d=await r.json()}catch{throw new Error('tg.php nahi mili ya chali nahi. index.html aur tg.php ek hi folder (htdocs) me upload karo.')}
+  if(!d.ok||!d.media||!d.media.length)throw new Error(d.error||'Media nahi mili');
+  const list=d.media;job.name=`Telegram · ${job.username} · ${job.postId}`+(list.length>1?` (1/${list.length})`:'');
+  const base=`${job.username}_${job.postId}`;
+  const first=list[0];
+  // baaki media ke liye alag jobs
+  list.slice(1).forEach((m,i)=>{const j2={id:'j'+Date.now()+Math.random().toString(16).slice(2,6),name:`Telegram · ${job.username} · ${job.postId} (${i+2}/${list.length})`,url:job.url,status:'queued',progress:0,bytes:0,total:null,created:Date.now(),speed:0,error:'',note:'Line me hai'};jobs.unshift(j2);runMedia(j2,m,`${base}_${i+2}.${extFor(m)}`)});
+  await runMedia(job,first,`${base}${list.length>1?'_1':''}.${extFor(first)}`);
+ }catch(e){const msg=serverErr?('Server: '+serverErr):e.message;job.status='failed';job.error=msg;job.note=msg;save();render();showToast(msg)}
+}
+function statusLabel(j){if(j.status==='active')return'Downloading';if(j.status==='queued')return'Browser-managed';if(j.status==='completed')return'Completed';if(j.status==='failed')return'Failed';return j.status}
+function iconFile(){return `<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>`}
+function jobCard(j,compact=false){
+ const status=j.status==='completed'?'done':j.status==='failed'?'failed':j.status==='queued'?'wait':'active';
+ const pct=j.progress||0;
+ return `<div class="card"><div class="downloadrow"><div class="fileicon">${iconFile()}</div><div style="min-width:0"><div class="filetitle" title="${esc(j.name)}">${esc(j.name)}</div><div class="filemeta"><span class="status ${status}">${statusLabel(j)}</span> · ${j.note?esc(j.note):'Tracked locally'}</div></div><div class="actions"><button class="action" title="Open source" aria-label="Open source" onclick="openSource('${j.id}')"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v6H5V6h6"/></svg></button><button class="action" title="Remove record" aria-label="Remove record" onclick="removeJob('${j.id}')"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></div></div>${j.status==='active'||j.progress>0?`<div class="progress"><span style="width:${pct}%"></span></div><div class="rowfoot"><span>${pct}% · ${fmtBytes(j.bytes)}${j.total?` / ${fmtBytes(j.total)}`:''}</span><span>${j.speed?fmtBytes(j.speed)+'/s':''}</span></div>`:''}</div>`
+}
+function render(){
+ const active=jobs.filter(j=>j.status==='active').length,queued=jobs.filter(j=>j.status==='queued').length,done=jobs.filter(j=>j.status==='completed').length,failed=jobs.filter(j=>j.status==='failed').length;
+ document.getElementById('statActive').textContent=active;document.getElementById('statQueued').textContent=queued;document.getElementById('statDone').textContent=done;document.getElementById('statFailed').textContent=failed;
+ const recent=jobs.slice(0,3);document.getElementById('recentList').innerHTML=recent.length?recent.map(j=>jobCard(j,true)).join(''):`<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 18v2h16v-2"/></svg><h3>Your download space is ready</h3><p>Add a supported direct link to get started.</p></div>`;
+ const search=(document.getElementById('downloadSearch')?.value||'').toLowerCase(), filtered=jobs.filter(j=>(filter==='all'||j.status===filter)&&j.name.toLowerCase().includes(search));
+ document.getElementById('downloadList').innerHTML=filtered.length?filtered.map(j=>jobCard(j)).join(''):`<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 18v2h16v-2"/></svg><h3>No downloads found</h3><p>Downloads will appear here when added.</p></div>`;
+ const ls=(document.getElementById('librarySearch')?.value||'').toLowerCase(), lib=jobs.filter(j=>j.status==='completed'&&j.name.toLowerCase().includes(ls));
+ document.getElementById('libraryList').innerHTML=lib.length?lib.map(j=>jobCard(j)).join(''):`<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16v14H4z"/><path d="m10 9 5 3-5 3z"/></svg><h3>Nothing here yet</h3><p>Completed items tracked by Teleload appear here.</p></div>`;
+}
+function removeJob(id){jobs=jobs.filter(j=>j.id!==id);save();render();showToast('Record removed')}
+function openSource(id){const j=jobs.find(x=>x.id===id);if(j&&j.url)window.open(j.url,'_blank','noopener')}
+function clearSearch(){document.getElementById('downloadSearch').value='';render()}
+function clearHistory(){if(confirm('Clear Teleload records? This does not delete downloaded files.')){jobs=[];save();render();showToast('History cleared')}}
+function toggleSwitch(el){el.classList.toggle('on')}
+function fmtBytes(n){if(!n)return'0 B';const units=['B','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<units.length-1){n/=1024;i++}return n.toFixed(i===0?0:1)+' '+units[i]}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+document.querySelectorAll('#filters .filter').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;document.querySelectorAll('#filters .filter').forEach(x=>x.classList.toggle('active',x===b));render()}));
+document.getElementById('downloadSearch').addEventListener('input',render);document.getElementById('librarySearch').addEventListener('input',render);
+document.getElementById('urlInput').addEventListener('keydown',e=>{if(e.key==='Enter')startDownload()});
+load();render();try{const _s=getSrv();document.getElementById('srvUrl').value=_s.url;document.getElementById('srvKey').value=_s.key}catch{}
+</script>
+</body>
+</html>
