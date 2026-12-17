@@ -2491,23 +2491,7 @@ async function cfDelete(id){const m=CF.metas.find(x=>x.id===id);if(!m)return;
 function cfAct(act,id){
  if(act==='open')cfOpen(id);else if(act==='dup')cfDup(id);else if(act==='del')cfDelete(id);
  else if(act==='share')cfShareSaved(id);else if(act==='down')cfDownSaved(id)}
-/* Share / Download — native Capacitor pattern (MCQs Master jaisa) */
-function cfNativeCap(){try{if(window.Capacitor)return window.Capacitor}catch(x){}
- try{if(window.parent&&window.parent!==window&&window.parent.Capacitor)return window.parent.Capacitor}catch(x){}return null}
-function cfCapPlugin(n){const C=cfNativeCap();if(!C)throw new Error('Native app nahi hai');
- if(C.Plugins&&C.Plugins[n])return C.Plugins[n];
- if(C.registerPlugin)return C.registerPlugin(n);throw new Error(n+' plugin nahi mila')}
-function cfBlobB64(blob){return new Promise((res,rej)=>{const r=new FileReader();
- r.onload=()=>{const s=String(r.result||'');res(s.indexOf(',')>=0?s.split(',')[1]:s)};
- r.onerror=()=>rej(r.error||new Error('read fail'));r.readAsDataURL(blob)})}
-async function cfNativeShare(blob,fileName){const FS=cfCapPlugin('Filesystem'),SH=cfCapPlugin('Share');
- const b64=await cfBlobB64(blob);
- const w=await FS.writeFile({path:fileName,data:b64,directory:'CACHE'});
- await SH.share({title:fileName,url:w.uri,dialogTitle:fileName})}
-async function cfNativeSave(blob,fileName){const FS=cfCapPlugin('Filesystem');
- if(FS.requestPermissions){try{await FS.requestPermissions()}catch(x){}}
- const b64=await cfBlobB64(blob);
- await FS.writeFile({path:'BijliManager/'+fileName,data:b64,directory:'DOCUMENTS',recursive:true})}
+/* Share / Download — app ke apne nativeShare/nativeSave (backup wala proven rasta) */
 function cfDownloadBlob(blob,fileName){const u=URL.createObjectURL(blob);
  const a=document.createElement('a');a.href=u;a.download=fileName;
  document.body.appendChild(a);a.click();a.remove();
@@ -2515,8 +2499,8 @@ function cfDownloadBlob(blob,fileName){const u=URL.createObjectURL(blob);
 async function cfShareText(name,ext,text){
  if(!text){cfMsg('Pehle text likho ya paste karo');return}
  const blob=new Blob([text],{type:cfMime(ext)}),fileName=name+'.'+ext;let why='';
- if(cfNativeCap()){try{await cfNativeShare(blob,fileName);cfMsg('Share sheet khul gaya ✓');return}
-  catch(x){why=(x&&x.message)||String(x)}}
+ if(typeof NAT==='function'&&NAT()){try{await nativeShare(fileName,text,true);cfMsg('Share sheet khul gaya ✓');return}
+  catch(x){why=((x&&x.message)||String(x))+' ['+(typeof dbg==='function'?dbg():'')+']'}}
  try{const f=new File([blob],fileName,{type:blob.type});
   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fileName});cfMsg('Share ho gaya ✓');return}}
  catch(x){if(x&&x.name==='AbortError')return;why=why||((x&&x.message)||String(x))}
@@ -2527,12 +2511,12 @@ async function cfDownText(name,ext,text){
  if(!text){cfMsg('Pehle text likho ya paste karo');return}
  const blob=new Blob([text],{type:cfMime(ext)}),fileName=name+'.'+ext;
  let why='';
- if(cfNativeCap()){try{await cfNativeSave(blob,fileName);
+ if(typeof NAT==='function'&&NAT()){try{await nativeSave(fileName,await b64(blob));
    cfMsg('Save ho gaya ✓ Documents/BijliManager/ me milega');return}
-  catch(x){why=(x&&x.message)||String(x);
-   try{await cfNativeShare(blob,fileName);
+  catch(x){why=((x&&x.message)||String(x))+' ['+(typeof dbg==='function'?dbg():'')+']';
+   try{await nativeShare(fileName,text,true);
     cfMsg('Seedha save nahi hua — Share sheet khol diya, wahan se Save karo');return}
-   catch(x2){why=(x2&&x2.message)||String(x2)}}}
+   catch(x2){why=((x2&&x2.message)||String(x2))+' ['+(typeof dbg==='function'?dbg():'')+']'}}}
  try{await navigator.clipboard.writeText(text);
   cfMsg('Download nahi hua'+(why?' ('+why+')':'')+' — text copy kar diya hai, kahin paste karke save kar lo ✓');return}catch(x){}
  cfDownloadBlob(blob,fileName);cfMsg('Download try kiya — Downloads folder me dekho')}
@@ -2544,9 +2528,11 @@ async function cfDownSaved(id){const m=CF.metas.find(x=>x.id===id);if(!m)return;
 function cfShare(){cfShareText(cfCleanName(CF.name),CF.ext,CF.text)}
 function cfDown(){cfDownText(cfCleanName(CF.name),CF.ext,CF.text)}
 async function cfCopy(){if(!CF.text){cfMsg('Copy karne ko kuch nahi hai');return}
+ const ed=$('#cf_ed');
+ if(ed&&ed.value===CF.text){ed.focus();ed.select();
+  try{if(document.execCommand('copy')){cfMsg('Copy ho gaya ✓');return}}catch(x){}}
  try{await navigator.clipboard.writeText(CF.text);cfMsg('Copy ho gaya ✓')}
- catch(x){const ed=$('#cf_ed');if(ed){ed.select();
-  try{document.execCommand('copy');cfMsg('Copy ho gaya ✓')}catch(y){cfMsg('Copy nahi hua')}}}}
+ catch(x){cfMsg('Copy nahi hua — text select karke long-press se Copy karo')}}
 async function cfPaste(){const ed=$('#cf_ed');if(!ed)return;
  try{const t=await navigator.clipboard.readText();
   if(!t){cfMsg('Clipboard khali hai');return}
@@ -2598,7 +2584,7 @@ V.cf=['Create File',()=>{setTimeout(cfInit,0);return`
 <button class="cf-btn g" onclick="cfNew()">${cfI(CF_IC.plus,21)}<span>Nayi file</span></button>
 </div>
 <div class="cf-msg" id="cf_msg"></div>
-<p class="cf-note">Save ki hui files Bijli cloud se har device par apne aap aa jati hain (kul 10,00,000 character tak). Usse zyada files phone me safe rehti hain.</p>
+<p class="cf-note">Save ki hui files Bijli cloud se har device par apne aap aa jati hain (kul 10,00,000 character tak). Usse zyada files phone me safe rehti hain. · Version ${window.APPVER||''}</p>
 <div class="cf-head"><h3>Saved files</h3><span class="cf-badge" id="cf_savedcnt"></span></div>
 <div class="cf-search">${cfI(CF_IC.search,18)}<input id="cf_search" placeholder="File dhundho..." autocomplete="off" oninput="cfSearch()"></div>
 <div id="cf_list"></div>`}];
@@ -4882,8 +4868,9 @@ const PDFV=(()=>{
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(check,100)});
  return{pick,open,check}})();
 </script><script>/* ===== Manual App Update: data clear kiye bina naya version lao (sirf app ka cache hatta hai, tumhara data nahi) ===== */
+window.APPVER='17 Dec 2026 · v4';
 window.APPUPD=(()=>{
-function card(){return '<section class="card" id="upd_card"><h3>App update</h3><p class="mu">App purana dikh raha ho ya naya badlav na aa raha ho to yahan dabao. Isse sirf app ka cache saaf hoga aur naya version aayega. Tumhara data (bills, meters, Study OS, PIN, sync key) waisa hi rahega. Net chalu hona chahiye.</p><div class="row"><button onclick="APPUPD.run()">🔄 Manual update</button></div><p class="mu" id="upd_st"></p></section>'}
+function card(){return '<section class="card" id="upd_card"><h3>App update</h3><p class="mu">Version: <b>'+window.APPVER+'</b></p><p class="mu">App purana dikh raha ho ya naya badlav na aa raha ho to yahan dabao. Isse sirf app ka cache saaf hoga aur naya version aayega. Tumhara data (bills, meters, Study OS, PIN, sync key) waisa hi rahega. Net chalu hona chahiye.</p><div class="row"><button onclick="APPUPD.run()">🔄 Manual update</button></div><p class="mu" id="upd_st"></p></section>'}
 function st(t,b){const p=document.getElementById('upd_st');if(p){p.textContent=t;p.className=b?'w':'mu'}}
 async function run(){
  if(!navigator.onLine){st('Net nahi hai, update nahi ho sakta. Net chalu karke dobara dabao.',1);return}
