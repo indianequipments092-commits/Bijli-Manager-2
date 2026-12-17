@@ -2308,7 +2308,292 @@ window.shGet=()=>run(async()=>{const v=$('#sh_l').value.trim(),m=/#share=([\w-]+
  a9Busy('Download ho raha hai…');const r=await fetch(o.u);if(!r.ok)throw new Error('Link expire ho gaya ya file hat chuki hai');const buf=new Uint8Array(await r.arrayBuffer());if(buf.length<30)throw new Error('File kharab hai');
  const key=await crypto.subtle.importKey('raw',b64ud(o.k),'AES-GCM',false,['decrypt']);let pl;try{pl=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12)))}catch(x){throw new Error('Khul nahi payi. Link adhura ho sakta hai.')}
  const hl=new DataView(pl.buffer).getUint32(0),hd=JSON.parse(s8u(pl.slice(4,4+hl)));showOut([{name:fsn(hd.n||'file'),blob:new Blob([pl.slice(4+hl)],{type:hd.t||'application/octet-stream'})}])});
-V.cf=['Create File',()=>'<iframe src="create-file.html" title="Create File" allow="clipboard-read; clipboard-write" style="display:block;width:100%;height:calc(100vh - 210px);height:calc(100dvh - 210px);min-height:520px;border:0;border-radius:12px;background:#0b0f14"></iframe><p class="mu" style="margin-top:8px">Tool na khule to Settings me App update karke dobara kholo.</p>'];
+/* ===== Tools > Create File (native, baki tools jaisa — theme + SVG icons) =====
+   Hang-free: editor native textarea (spellcheck off, koi gutter nahi), character
+   count turant, shabd/line count 400ms debounce single-pass, files IndexedDB me
+   meta/body alag (list me pura text DOM me kabhi nahi), cloud mirror sirf
+   Save/Delete par banta hai. Limit: 10,00,000 character/file, cloud kul 10,00,000. */
+const CF={id:null,name:'',ext:'txt',text:'',metas:[],synced:new Set(),wl:{w:0,l:0},ready:false};
+const CF_LIMIT=1000000,CF_SYNC_CAP=1000000,CF_MIRROR='bijli_createfile_sync';
+const CF_EXTS=['txt','md','json','csv','html','css','js','xml','log'];
+const cfI=(p,s)=>`<svg width="${s||20}" height="${s||20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">${p}</svg>`;
+const CF_IC={
+ file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+ save:'<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
+ share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',
+ down:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+ copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+ paste:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+ plus:'<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>',
+ search:'<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/>',
+ trash:'<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>',
+ dup:'<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+ open:'<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+ cloud:'<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
+ phone:'<rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>'
+};
+function cfCss(){if(document.getElementById('cfCSS'))return;
+ document.head.insertAdjacentHTML('beforeend',`<style id="cfCSS">
+.cf-namerow{display:flex;gap:8px;align-items:stretch}
+.cf-namerow input{flex:1;min-width:0;margin-top:3px}
+.cf-extbadge{display:flex;align-items:center;margin-top:3px;background:var(--bg);border:1px solid var(--br);border-radius:12px;padding:0 14px;font-weight:700;color:var(--ac);white-space:nowrap}
+.cf-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.cf-chip{border:1px solid var(--br);background:transparent;color:var(--mu);padding:8px 14px;border-radius:999px;font-size:13px;font-weight:650;cursor:pointer}
+.cf-chip.on{background:var(--ac);color:#fff;border-color:transparent}
+.cf-extrow{display:flex;gap:8px;margin-top:10px;align-items:stretch}
+.cf-extrow input{flex:1;min-width:0;margin-top:0}
+.cf-ed{height:52vh;height:52dvh;min-height:300px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;line-height:1.55;resize:vertical}
+.cf-counts{font-size:12px;color:var(--mu);margin-top:8px;font-variant-numeric:tabular-nums}
+.cf-counts b{color:var(--tx)}.cf-counts .full{color:var(--bad);font-weight:700}
+.cf-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.cf-btn{display:flex;flex-direction:column;align-items:center;gap:5px;padding:13px 6px;border-radius:14px;font-size:13px;font-weight:650}
+.cf-btn.g{background:transparent;color:var(--tx);border:1px solid var(--br)}
+.cf-msg{min-height:18px;font-size:13px;color:var(--ac);margin-top:10px;font-weight:600}
+.cf-note{font-size:12px;color:var(--mu);margin-top:4px;line-height:1.5}
+.cf-head{display:flex;align-items:center;gap:8px;margin-top:20px}
+.cf-head h3{margin:0}
+.cf-badge{background:var(--bg);border:1px solid var(--br);color:var(--mu);border-radius:999px;padding:1px 9px;font-size:12px;font-weight:650}
+.cf-search{position:relative;margin-top:10px}
+.cf-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mu);pointer-events:none}
+.cf-search input{width:100%;padding-left:40px;margin-top:0}
+.cf-file{display:flex;gap:11px;align-items:center;border:1px solid var(--br);border-radius:14px;padding:11px 12px;margin-top:8px}
+.cf-fi{width:42px;height:42px;flex:none;border-radius:12px;display:grid;place-items:center;background:var(--bg);color:var(--ac)}
+.cf-fm{flex:1;min-width:0}
+.cf-fn{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cf-fd{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--mu);margin-top:3px}
+.cf-fa{display:flex;gap:5px;flex:none}
+.cf-ab{width:37px;height:37px;display:grid;place-items:center;border-radius:11px;padding:0}
+.cf-ab.g{background:transparent;color:var(--mu);border:1px solid var(--br)}
+.cf-ab.danger{color:var(--bad)}
+.cf-empty{padding:24px 16px;text-align:center;border:1px dashed var(--br);border-radius:14px;color:var(--mu);font-size:13px;margin-top:10px}
+</style>`)}
+const cfFmt=n=>Number(n||0).toLocaleString('en-IN');
+const cfCleanName=n=>String(n||'').replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim().replace(/\.+$/,'').slice(0,80)||'file';
+const cfCleanExt=x=>String(x||'').toLowerCase().replace(/^\.+/,'').replace(/[^a-z0-9]/g,'').slice(0,10)||'txt';
+const cfMime=x=>({txt:'text/plain',md:'text/markdown',log:'text/plain',json:'application/json',csv:'text/csv',html:'text/html',css:'text/css',js:'text/javascript',xml:'application/xml'}[x]||'text/plain')+';charset=utf-8';
+const cfUid=()=>'cf'+Date.now().toString(36)+Math.random().toString(16).slice(2,8);
+let cfMsgT=null;
+function cfMsg(m){const el=$('#cf_msg');if(!el)return;el.textContent=m;clearTimeout(cfMsgT);cfMsgT=setTimeout(()=>{const x=$('#cf_msg');if(x)x.textContent=''},4000)}
+/* IndexedDB — async, main thread block nahi hota */
+let cfDbP=null;
+function cfIdb(){if(!cfDbP)cfDbP=new Promise((res,rej)=>{const r=indexedDB.open('bijli_createfile',1);
+ r.onupgradeneeded=()=>{const d=r.result;
+  if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta',{keyPath:'id'});
+  if(!d.objectStoreNames.contains('body'))d.createObjectStore('body',{keyPath:'id'});
+  if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv',{keyPath:'k'})};
+ r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return cfDbP}
+async function cfTx(stores,mode,fn){const d=await cfIdb();return new Promise((res,rej)=>{
+ const t=d.transaction(stores,mode);let rq;try{rq=fn(t)}catch(x){rej(x);return}
+ t.oncomplete=()=>res(rq?rq.result:undefined);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
+const cfPut=(s,v)=>cfTx([s],'readwrite',t=>t.objectStore(s).put(v));
+const cfGet=(s,k)=>cfTx([s],'readonly',t=>t.objectStore(s).get(k));
+const cfDel=(s,k)=>cfTx([s],'readwrite',t=>t.objectStore(s).delete(k));
+const cfAll=s=>cfTx([s],'readonly',t=>t.objectStore(s).getAll());
+/* Counts — character turant, shabd/line debounce + single-pass */
+function cfCountWL(s){let w=0,l=1,inW=false;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);
+ if(c===10)l++;if(c===32||c===10||c===9||c===13)inW=false;else if(!inW){inW=true;w++}}
+ return{w:w,l:s.length?l:0}}
+function cfShowCounts(){const el=$('#cf_counts');if(!el)return;const n=CF.text.length;
+ el.innerHTML='<b>'+cfFmt(n)+'</b> / '+cfFmt(CF_LIMIT)+' character · <b>'+cfFmt(CF.wl.w)+'</b> shabd · <b>'+cfFmt(CF.wl.l)+'</b> line'+(n>=CF_LIMIT?' · <span class="full">Limit poori ho gayi</span>':'')}
+let cfWlT=null,cfDraftT=null;
+function cfSchedule(){cfShowCounts();clearTimeout(cfWlT);
+ cfWlT=setTimeout(()=>{CF.wl=cfCountWL(CF.text);cfShowCounts()},400);
+ clearTimeout(cfDraftT);cfDraftT=setTimeout(()=>{
+  cfPut('kv',{k:'draft',name:CF.name,ext:CF.ext,text:CF.text,curId:CF.id,ts:Date.now()}).catch(()=>{})},1000)}
+function cfInput(){const ed=$('#cf_ed');if(ed)CF.text=ed.value;cfSchedule()}
+function cfNameInput(){const el=$('#cf_name');if(el)CF.name=el.value;cfSchedule()}
+function cfSetExt(x){CF.ext=cfCleanExt(x);const b=$('#cf_extbadge');if(b)b.textContent='.'+CF.ext;
+ document.querySelectorAll('#cf_chips .cf-chip').forEach(c=>c.classList.toggle('on',c.dataset.ext===CF.ext));cfSchedule()}
+function cfUseExt(){const el=$('#cf_custom');cfSetExt(el?el.value:'');cfMsg('Extension .'+CF.ext+' lag gaya')}
+/* Cloud mirror — Bijli backup payload ke saath sync hota hai */
+async function cfDels(){try{const r=await cfGet('kv','dels');return(r&&Array.isArray(r.v))?r.v:[]}catch(x){return[]}}
+async function cfRebuildMirror(){
+ const sorted=[...CF.metas].sort((a,b)=>b.ts-a.ts);let total=0;const picked=[];
+ for(const m of sorted){if(total+m.size>CF_SYNC_CAP)continue;picked.push(m);total+=m.size}
+ const files=[];
+ for(const m of picked){const b=await cfGet('body',m.id).catch(()=>null);
+  if(b)files.push({id:m.id,name:m.name,ext:m.ext,text:b.text||'',ts:m.ts})}
+ const dels=(await cfDels()).slice(-200);let mirror={files:files,del:dels};
+ for(;;){try{localStorage.setItem(CF_MIRROR,JSON.stringify(mirror));break}
+  catch(x){if(!mirror.files.length)break;mirror={files:mirror.files.slice(0,-1),del:dels}}}
+ CF.synced=new Set(mirror.files.map(f=>f.id));cfRenderList()}
+async function cfMergeMirror(){
+ let mirror=null;try{mirror=JSON.parse(localStorage.getItem(CF_MIRROR)||'null')}catch(x){}
+ if(!mirror)return;
+ const dels=await cfDels();let changed=false;
+ for(const d of(mirror.del||[])){
+  const m=CF.metas.find(x=>x.id===d.id);
+  if(m&&d.ts>m.ts){await cfDel('meta',d.id).catch(()=>{});await cfDel('body',d.id).catch(()=>{});
+   CF.metas=CF.metas.filter(x=>x.id!==d.id)}
+  if(!dels.some(x=>x.id===d.id)){dels.push(d);changed=true}}
+ for(const f of(mirror.files||[])){
+  const m=CF.metas.find(x=>x.id===f.id);
+  if(!m||f.ts>m.ts){
+   const nm={id:f.id,name:f.name,ext:f.ext,size:(f.text||'').length,ts:f.ts};
+   await cfTx(['meta','body'],'readwrite',t=>{t.objectStore('meta').put(nm);t.objectStore('body').put({id:f.id,text:f.text||''})});
+   CF.metas=CF.metas.filter(x=>x.id!==f.id);CF.metas.push(nm)}}
+ if(changed)await cfPut('kv',{k:'dels',v:dels.slice(-200)}).catch(()=>{});
+ CF.metas.sort((a,b)=>b.ts-a.ts)}
+/* Saved files list — sirf metadata DOM me */
+function cfDate(ts){try{return new Date(ts).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}catch(x){return''}}
+function cfRenderList(){const list=$('#cf_list');if(!list)return;
+ const cnt=$('#cf_savedcnt');if(cnt)cnt.textContent=CF.metas.length?cfFmt(CF.metas.length):'';
+ const qEl=$('#cf_search'),q=(qEl?qEl.value:'').trim().toLowerCase();
+ const items=CF.metas.filter(m=>!q||(m.name+'.'+m.ext).toLowerCase().includes(q));
+ if(!items.length){list.innerHTML='<div class="cf-empty">'+(CF.metas.length?'Is naam ki file nahi mili.':'Abhi koi file save nahi hai. Upar text paste karke Save dabao.')+'</div>';return}
+ list.innerHTML=items.map(m=>`<div class="cf-file">
+  <div class="cf-fi">${cfI(CF_IC.file,21)}</div>
+  <div class="cf-fm"><div class="cf-fn">${e(m.name)}.${e(m.ext)}</div>
+  <div class="cf-fd">${cfI(CF.synced.has(m.id)?CF_IC.cloud:CF_IC.phone,14)}<span>${cfFmt(m.size)} character · ${cfDate(m.ts)} · ${CF.synced.has(m.id)?'cloud me hai':'sirf phone me'}</span></div></div>
+  <div class="cf-fa">
+   <button class="cf-ab g" title="Kholo" onclick="cfAct('open','${m.id}')">${cfI(CF_IC.open,17)}</button>
+   <button class="cf-ab g" title="Share" onclick="cfAct('share','${m.id}')">${cfI(CF_IC.share,17)}</button>
+   <button class="cf-ab g" title="Download" onclick="cfAct('down','${m.id}')">${cfI(CF_IC.down,17)}</button>
+   <button class="cf-ab g" title="Duplicate" onclick="cfAct('dup','${m.id}')">${cfI(CF_IC.dup,17)}</button>
+   <button class="cf-ab g danger" title="Delete" onclick="cfAct('del','${m.id}')">${cfI(CF_IC.trash,17)}</button>
+  </div></div>`).join('')}
+let cfSearchT=null;
+function cfSearch(){clearTimeout(cfSearchT);cfSearchT=setTimeout(cfRenderList,200)}
+/* Save / Open / Duplicate / Delete */
+async function cfSave(){
+ const name=cfCleanName(CF.name),ext=CF.ext,text=CF.text;
+ if(!text){cfMsg('Pehle text likho ya paste karo');return}
+ const id=CF.id||cfUid(),ts=Date.now();
+ const meta={id:id,name:name,ext:ext,size:text.length,ts:ts};
+ await cfTx(['meta','body'],'readwrite',t=>{t.objectStore('meta').put(meta);t.objectStore('body').put({id:id,text:text})});
+ CF.id=id;CF.name=name;const ne=$('#cf_name');if(ne)ne.value=name;
+ CF.metas=CF.metas.filter(x=>x.id!==id);CF.metas.unshift(meta);
+ await cfRebuildMirror();
+ cfMsg('Save ho gaya ✓ '+name+'.'+ext+(CF.synced.has(id)?' · cloud me jayega':' · sirf phone me (cloud limit poori)'))}
+async function cfOpen(id){const m=CF.metas.find(x=>x.id===id);if(!m)return;
+ const b=await cfGet('body',id).catch(()=>null);
+ CF.id=id;CF.name=m.name;CF.text=b?(b.text||''):'';
+ const ne=$('#cf_name');if(ne)ne.value=m.name;
+ const ed=$('#cf_ed');if(ed)ed.value=CF.text;
+ cfSetExt(m.ext);CF.wl=cfCountWL(CF.text);cfShowCounts();
+ scrollTo(0,0);cfMsg('Khul gaya: '+m.name+'.'+m.ext)}
+async function cfDup(id){const m=CF.metas.find(x=>x.id===id);if(!m)return;
+ const b=await cfGet('body',id).catch(()=>null);const text=b?(b.text||''):'';
+ const nid=cfUid(),ts=Date.now();
+ const meta={id:nid,name:(m.name+' copy').slice(0,80),ext:m.ext,size:text.length,ts:ts};
+ await cfTx(['meta','body'],'readwrite',t=>{t.objectStore('meta').put(meta);t.objectStore('body').put({id:nid,text:text})});
+ CF.metas.unshift(meta);await cfRebuildMirror();cfMsg('Duplicate ban gaya ✓')}
+async function cfDelete(id){const m=CF.metas.find(x=>x.id===id);if(!m)return;
+ if(!confirm(m.name+'.'+m.ext+' delete kar dein?'))return;
+ await cfDel('meta',id).catch(()=>{});await cfDel('body',id).catch(()=>{});
+ CF.metas=CF.metas.filter(x=>x.id!==id);
+ const dels=await cfDels();dels.push({id:id,ts:Date.now()});
+ await cfPut('kv',{k:'dels',v:dels.slice(-200)}).catch(()=>{});
+ if(CF.id===id)CF.id=null;
+ await cfRebuildMirror();cfMsg('Delete ho gaya')}
+function cfAct(act,id){
+ if(act==='open')cfOpen(id);else if(act==='dup')cfDup(id);else if(act==='del')cfDelete(id);
+ else if(act==='share')cfShareSaved(id);else if(act==='down')cfDownSaved(id)}
+/* Share / Download — native Capacitor pattern (MCQs Master jaisa) */
+function cfNativeCap(){try{if(window.Capacitor)return window.Capacitor}catch(x){}
+ try{if(window.parent&&window.parent!==window&&window.parent.Capacitor)return window.parent.Capacitor}catch(x){}return null}
+function cfCapPlugin(n){const C=cfNativeCap();if(!C)throw new Error('Native app nahi hai');
+ if(C.Plugins&&C.Plugins[n])return C.Plugins[n];
+ if(C.registerPlugin)return C.registerPlugin(n);throw new Error(n+' plugin nahi mila')}
+function cfBlobB64(blob){return new Promise((res,rej)=>{const r=new FileReader();
+ r.onload=()=>{const s=String(r.result||'');res(s.indexOf(',')>=0?s.split(',')[1]:s)};
+ r.onerror=()=>rej(r.error||new Error('read fail'));r.readAsDataURL(blob)})}
+async function cfNativeShare(blob,fileName){const FS=cfCapPlugin('Filesystem'),SH=cfCapPlugin('Share');
+ const b64=await cfBlobB64(blob);
+ const w=await FS.writeFile({path:fileName,data:b64,directory:'CACHE'});
+ await SH.share({title:fileName,url:w.uri,dialogTitle:fileName})}
+async function cfNativeSave(blob,fileName){const FS=cfCapPlugin('Filesystem');
+ if(FS.requestPermissions){try{await FS.requestPermissions()}catch(x){}}
+ const b64=await cfBlobB64(blob);
+ await FS.writeFile({path:'BijliManager/'+fileName,data:b64,directory:'DOCUMENTS',recursive:true})}
+function cfDownloadBlob(blob,fileName){const u=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=u;a.download=fileName;
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(u),60000)}
+async function cfShareText(name,ext,text){
+ if(!text){cfMsg('Pehle text likho ya paste karo');return}
+ const blob=new Blob([text],{type:cfMime(ext)}),fileName=name+'.'+ext;
+ if(cfNativeCap()){try{await cfNativeShare(blob,fileName);cfMsg('Share sheet khul gaya ✓');return}
+  catch(x){cfMsg('Share nahi hua: '+(x.message||x));return}}
+ try{const f=new File([blob],fileName,{type:blob.type});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fileName});return}}
+ catch(x){if(x&&x.name==='AbortError')return}
+ cfDownloadBlob(blob,fileName);cfMsg('Share nahi mila, file download kar di')}
+async function cfDownText(name,ext,text){
+ if(!text){cfMsg('Pehle text likho ya paste karo');return}
+ const blob=new Blob([text],{type:cfMime(ext)}),fileName=name+'.'+ext;
+ if(cfNativeCap()){try{await cfNativeSave(blob,fileName);
+   cfMsg('Save ho gaya ✓ Documents/BijliManager/ me milega');return}
+  catch(x){try{await cfNativeShare(blob,fileName);
+    cfMsg('Save nahi hua — Share sheet khol diya, wahan se Save karo');return}
+   catch(x2){cfMsg('Download nahi hua: '+(x2.message||x2));return}}}
+ cfDownloadBlob(blob,fileName);cfMsg('Download ho gaya ✓')}
+async function cfShareSaved(id){const m=CF.metas.find(x=>x.id===id);if(!m)return;
+ const b=await cfGet('body',id).catch(()=>null);cfShareText(m.name,m.ext,b?(b.text||''):'')}
+async function cfDownSaved(id){const m=CF.metas.find(x=>x.id===id);if(!m)return;
+ const b=await cfGet('body',id).catch(()=>null);cfDownText(m.name,m.ext,b?(b.text||''):'')}
+/* Editor actions */
+function cfShare(){cfShareText(cfCleanName(CF.name),CF.ext,CF.text)}
+function cfDown(){cfDownText(cfCleanName(CF.name),CF.ext,CF.text)}
+async function cfCopy(){if(!CF.text){cfMsg('Copy karne ko kuch nahi hai');return}
+ try{await navigator.clipboard.writeText(CF.text);cfMsg('Copy ho gaya ✓')}
+ catch(x){const ed=$('#cf_ed');if(ed){ed.select();
+  try{document.execCommand('copy');cfMsg('Copy ho gaya ✓')}catch(y){cfMsg('Copy nahi hua')}}}}
+async function cfPaste(){const ed=$('#cf_ed');if(!ed)return;
+ try{const t=await navigator.clipboard.readText();
+  if(!t){cfMsg('Clipboard khali hai');return}
+  const room=CF_LIMIT-ed.value.length;
+  if(room<=0){cfMsg('Limit poori hai, pehle kuch hatao');return}
+  const ins=t.length>room?t.slice(0,room):t;
+  const s=ed.selectionStart||ed.value.length,en=ed.selectionEnd||s;
+  ed.setRangeText(ins,s,en,'end');ed.focus();CF.text=ed.value;cfSchedule();
+  cfMsg(t.length>room?'Paste ho gaya (limit tak hi aaya)':'Paste ho gaya ✓')}
+ catch(x){cfMsg('Paste permission nahi mili — editor me long-press karke Paste karo');ed.focus()}}
+function cfNew(){CF.id=null;CF.name='';CF.text='';
+ const ne=$('#cf_name');if(ne)ne.value='';
+ const ed=$('#cf_ed');if(ed)ed.value='';
+ cfSetExt('txt');CF.wl={w:0,l:0};cfShowCounts();
+ if(ne)ne.focus();cfMsg('Nayi file shuru karo')}
+/* Shuruaat — tool khulte hi */
+async function cfInit(){cfCss();const ed=$('#cf_ed');if(!ed)return;
+ const chips=$('#cf_chips');
+ if(chips&&!chips.children.length){chips.innerHTML=CF_EXTS.map(x=>
+  `<button type="button" class="cf-chip${x===CF.ext?' on':''}" data-ext="${x}" onclick="cfSetExt('${x}')">.${x}</button>`).join('')}
+ const ne=$('#cf_name');if(ne)ne.value=CF.name;
+ ed.value=CF.text;cfSetExt(CF.ext);
+ CF.wl=cfCountWL(CF.text);cfShowCounts();
+ if(!CF.ready){CF.ready=true;
+  try{CF.metas=(await cfAll('meta'))||[]}catch(x){CF.metas=[]}
+  CF.metas.sort((a,b)=>b.ts-a.ts);
+  await cfMergeMirror().catch(()=>{});
+  try{const d=await cfGet('kv','draft');
+   if(d&&(d.text||d.name)&&!CF.text&&!CF.name){CF.id=d.curId||null;CF.name=d.name||'';CF.text=d.text||'';
+    const n2=$('#cf_name');if(n2)n2.value=CF.name;
+    const e2=$('#cf_ed');if(e2)e2.value=CF.text;
+    cfSetExt(d.ext||'txt');CF.wl=cfCountWL(CF.text);cfShowCounts()}}catch(x){}
+  await cfRebuildMirror().catch(()=>{})}
+ cfRenderList()}
+V.cf=['Create File',()=>{setTimeout(cfInit,0);return`
+<label>File ka naam</label>
+<div class="cf-namerow"><input id="cf_name" placeholder="jaise notes, prompt, script" autocomplete="off" oninput="cfNameInput()"><div class="cf-extbadge" id="cf_extbadge">.txt</div></div>
+<div class="cf-chips" id="cf_chips"></div>
+<div class="cf-extrow"><input id="cf_custom" placeholder="Apna extension — jaise py, srt, ini" autocomplete="off" autocapitalize="off"><button class="g" onclick="cfUseExt()">Use karo</button></div>
+<label style="margin-top:14px">Text</label>
+<textarea id="cf_ed" class="cf-ed" maxlength="1000000" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Yahan text paste karo ya likho..." oninput="cfInput()"></textarea>
+<div class="cf-counts" id="cf_counts"></div>
+<div class="cf-actions">
+<button class="cf-btn" onclick="cfSave().catch(x=>cfMsg('Save nahi hua: '+(x.message||x)))">${cfI(CF_IC.save,21)}<span>Save</span></button>
+<button class="cf-btn g" onclick="cfShare()">${cfI(CF_IC.share,21)}<span>Share</span></button>
+<button class="cf-btn g" onclick="cfDown()">${cfI(CF_IC.down,21)}<span>Download</span></button>
+<button class="cf-btn g" onclick="cfCopy()">${cfI(CF_IC.copy,21)}<span>Copy</span></button>
+<button class="cf-btn g" onclick="cfPaste()">${cfI(CF_IC.paste,21)}<span>Paste</span></button>
+<button class="cf-btn g" onclick="cfNew()">${cfI(CF_IC.plus,21)}<span>Nayi file</span></button>
+</div>
+<div class="cf-msg" id="cf_msg"></div>
+<p class="cf-note">Save ki hui files Bijli cloud se har device par apne aap aa jati hain (kul 10,00,000 character tak). Usse zyada files phone me safe rehti hain.</p>
+<div class="cf-head"><h3>Saved files</h3><span class="cf-badge" id="cf_savedcnt"></span></div>
+<div class="cf-search">${cfI(CF_IC.search,18)}<input id="cf_search" placeholder="File dhundho..." autocomplete="off" oninput="cfSearch()"></div>
+<div id="cf_list"></div>`}];
 V.sh=['Secure share link',()=>{const c=SB(),h=/^#share=/.test(location.hash)?location.href:'';return`${h?'<p class="mu">Ye link mila hai, neeche "Download karo" dabao.</p>':''}<h3>Lo</h3><label>Link paste karo<textarea id="sh_l" rows="3">${e(h)}</textarea></label><div class="row"><button onclick="shGet()">Download karo</button></div><h3 style="margin-top:16px">Bhejo</h3>${fin('*/*')}<label>Link kitni der chale<select id="sh_e"><option value="3600">1 ghanta</option><option value="86400" selected>1 din</option><option value="604800">7 din</option></select></label><div class="row"><button onclick="shSend()">Link banao</button></div><details style="margin-top:14px"><summary><b>Setup (ek baar)</b></summary><p class="mu">Supabase ke SQL Editor me ye chalao, phir URL aur anon key yahan daalo:</p><textarea id="sh_sql" rows="6" readonly>${e(SHSQL)}</textarea><div class="row"><button class="g" onclick="cp('sh_sql',this)">SQL copy</button></div><label>Supabase URL<input id="sh_u" value="${e(c.u||'')}" placeholder="https://xxxx.supabase.co"></label><label>Anon key<input id="sh_k" value="${e(c.k||'')}" autocomplete="off"></label><label>App ka web address (link yahin khulega)<input id="sh_a" value="${e(c.a||'')}" placeholder="https://iebilling.pages.dev"></label><div class="row"><button class="g" onclick="shSave()">Save</button></div><p class="mu" id="sh_s"></p><p class="mu">Purani files apne aap delete nahi hoti, link bas band ho jata hai. Supabase dashboard ke Storage me pt-share bucket se kabhi saaf kar sakte ho.</p></details>`}];
 if(/^#share=/.test(location.hash))setTimeout(()=>{tab='tools';tOpen('sh')},500);
 
