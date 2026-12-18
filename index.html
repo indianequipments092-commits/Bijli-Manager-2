@@ -2504,9 +2504,9 @@ async function cfShareText(name,ext,text){
  try{const f=new File([blob],fileName,{type:blob.type});
   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fileName});cfMsg('Share ho gaya ✓');return}}
  catch(x){if(x&&x.name==='AbortError')return;why=why||((x&&x.message)||String(x))}
- try{await navigator.clipboard.writeText(text);
-  cfMsg('Share nahi hua'+(why?' ('+why+')':'')+' — text copy kar diya hai, jahan chahiye wahan paste kar do ✓');return}catch(x){}
- cfMsg('Share nahi hua'+(why?': '+why:''))}
+ if(await cfCopyText(text)){
+  cfMsg('Share sheet nahi khula'+(why?' ('+why+')':' ['+(typeof dbg==='function'?dbg():'')+']')+' — text copy kar diya hai, jahan chahiye wahan paste kar do ✓');return}
+ cfMsg('Share nahi hua'+(why?': '+why:' ['+(typeof dbg==='function'?dbg():'')+']'))}
 async function cfDownText(name,ext,text){
  if(!text){cfMsg('Pehle text likho ya paste karo');return}
  const blob=new Blob([text],{type:cfMime(ext)}),fileName=name+'.'+ext;
@@ -2517,9 +2517,8 @@ async function cfDownText(name,ext,text){
    try{await nativeShare(fileName,text,true);
     cfMsg('Seedha save nahi hua — Share sheet khol diya, wahan se Save karo');return}
    catch(x2){why=((x2&&x2.message)||String(x2))+' ['+(typeof dbg==='function'?dbg():'')+']'}}}
- try{await navigator.clipboard.writeText(text);
-  cfMsg('Download nahi hua'+(why?' ('+why+')':'')+' — text copy kar diya hai, kahin paste karke save kar lo ✓');return}catch(x){}
- cfDownloadBlob(blob,fileName);cfMsg('Download try kiya — Downloads folder me dekho')}
+ cfDownloadBlob(blob,fileName);
+ cfMsg('Download shuru kiya — upar notification ya Downloads folder me dekho ✓'+(why?' (native fail: '+why+')':''))}
 async function cfShareSaved(id){const m=CF.metas.find(x=>x.id===id);if(!m)return;
  const b=await cfGet('body',id).catch(()=>null);cfShareText(m.name,m.ext,b?(b.text||''):'')}
 async function cfDownSaved(id){const m=CF.metas.find(x=>x.id===id);if(!m)return;
@@ -2527,12 +2526,18 @@ async function cfDownSaved(id){const m=CF.metas.find(x=>x.id===id);if(!m)return;
 /* Editor actions */
 function cfShare(){cfShareText(cfCleanName(CF.name),CF.ext,CF.text)}
 function cfDown(){cfDownText(cfCleanName(CF.name),CF.ext,CF.text)}
-async function cfCopy(){if(!CF.text){cfMsg('Copy karne ko kuch nahi hai');return}
+async function cfCopyText(text){
  const ed=$('#cf_ed');
- if(ed&&ed.value===CF.text){ed.focus();ed.select();
-  try{if(document.execCommand('copy')){cfMsg('Copy ho gaya ✓');return}}catch(x){}}
- try{await navigator.clipboard.writeText(CF.text);cfMsg('Copy ho gaya ✓')}
- catch(x){cfMsg('Copy nahi hua — text select karke long-press se Copy karo')}}
+ if(ed&&ed.value===text){ed.focus();ed.select();
+  try{if(document.execCommand('copy'))return true}catch(x){}}
+ try{const ta=document.createElement('textarea');ta.value=text;
+  ta.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(ta);
+  ta.focus();ta.select();const ok=document.execCommand('copy');ta.remove();if(ok)return true}catch(x){}
+ try{await navigator.clipboard.writeText(text);return true}catch(x){}
+ return false}
+async function cfCopy(){if(!CF.text){cfMsg('Copy karne ko kuch nahi hai');return}
+ if(await cfCopyText(CF.text))cfMsg('Copy ho gaya ✓');
+ else cfMsg('Copy nahi hua — text select karke long-press se Copy karo')}
 async function cfPaste(){const ed=$('#cf_ed');if(!ed)return;
  try{const t=await navigator.clipboard.readText();
   if(!t){cfMsg('Clipboard khali hai');return}
@@ -4868,7 +4873,7 @@ const PDFV=(()=>{
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(check,100)});
  return{pick,open,check}})();
 </script><script>/* ===== Manual App Update: data clear kiye bina naya version lao (sirf app ka cache hatta hai, tumhara data nahi) ===== */
-window.APPVER='17 Dec 2026 · v4';
+window.APPVER='18 Dec 2026 · v5';
 window.APPUPD=(()=>{
 function card(){return '<section class="card" id="upd_card"><h3>App update</h3><p class="mu">Version: <b>'+window.APPVER+'</b></p><p class="mu">App purana dikh raha ho ya naya badlav na aa raha ho to yahan dabao. Isse sirf app ka cache saaf hoga aur naya version aayega. Tumhara data (bills, meters, Study OS, PIN, sync key) waisa hi rahega. Net chalu hona chahiye.</p><div class="row"><button onclick="APPUPD.run()">🔄 Manual update</button></div><p class="mu" id="upd_st"></p></section>'}
 function st(t,b){const p=document.getElementById('upd_st');if(p){p.textContent=t;p.className=b?'w':'mu'}}
